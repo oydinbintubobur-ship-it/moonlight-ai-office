@@ -104,7 +104,7 @@ def check(net=False, fix=False):
     # --- сирлар (фақат БОР/ЙЎҚ)
     env, cf = common.read_env(ROOT / ".env"), common.read_env(ROOT / "cloudflare_keys.env")
     allv = dict(cf); allv.update(env)
-    for k, area in (("TELEGRAM_BOT_TOKEN", "telegram"), ("TELEGRAM_GROUP_ID", "telegram"), ("TELEGRAM_OWNER_ID", "telegram"),
+    for k, area in (("TELEGRAM_BOT_TOKEN", "telegram"), ("TELEGRAM_GROUP_ID", "telegram"), ("TELEGRAM_OWNER_USER_ID", "telegram"),
                     ("STUDIO_PASSPHRASE", "булут"), ("CLOUDFLARE_API_TOKEN", "булут"), ("GH_DISPATCH_TOKEN", "булут")):
         row(rows, area, k, OK if allv.get(k) else WARN, "қўйилган" if allv.get(k) else "бўш", ("bootstrap ўзи яратади" if k == "STUDIO_PASSPHRASE" else "эга ўзи қўяди: .env / cloudflare_keys.env") if not allv.get(k) else "")
     # --- овоз (локал, бепул)

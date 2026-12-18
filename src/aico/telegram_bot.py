@@ -187,8 +187,23 @@ def render_video(plan, out_path):
     json.dump({"hook": plan["hook"], "points": plan["points"], "cta": plan["cta"], "brand": brand.COMPANY}, open(props, "w", encoding="utf-8"), ensure_ascii=False)
     silent = os.path.join(AUTO_DIR, "silent.mp4")
     npx = shutil.which("npx") or shutil.which("npx.cmd")
-    r = subprocess.run([npx, "remotion", "render", "src/index.ts", "AutoReel", silent, "--props=" + props, "--concurrency=2"],
-                       cwd=REMOTION_DIR, capture_output=True, text=True, encoding="utf-8", timeout=900)
+    r = None
+    for attempt in range(2):          # рендер браузери баъзан «Getting composition»да қотади: 5 дақиқадан кейин шохобчани ўлдириб, 1 марта қайта уринамиз
+        proc = subprocess.Popen([npx, "remotion", "render", "src/index.ts", "AutoReel", silent, "--props=" + props, "--concurrency=2"],
+                                cwd=REMOTION_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        try:
+            out, err = proc.communicate(timeout=300)
+            r = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+            else:
+                proc.kill()
+            proc.communicate()
+            r = subprocess.CompletedProcess(proc.args, 1, "", "рендер 300 с ичида тугамади (қотиб қолди)")
+            continue
+        if r.returncode == 0 and os.path.exists(silent):
+            break
     if r.returncode != 0 or not os.path.exists(silent):
         raise TelegramError("Remotion хатоси: " + (r.stderr or r.stdout)[-200:])
     cuts = [3.55, 6.45, 9.35, 12.15]
