@@ -37,6 +37,8 @@ AGENTS = {
     "finance":   ("AI Finance",   ["finance", "молия", "moliya", "финанс"],
                   ["moliy", "finans", "finance", "xarajat", "harajat", "daromad", "budjet", "byudjet", "budget", "tolov", "oplat",
                    "rasxod", "dohod", "expense", "income", "hisob", "xarid", "pul "]),
+    "it":        ("AI IT",        ["it", "ит", "техник"], []),
+    "qa":        ("AI QA",        ["qa", "кьюэй", "тест", "sifat", "сифат"], []),
     "learning":  ("AI Learning",  ["learning", "ўрганиш", "organish", "таълим", "обучение"],
                   ["organ", "trend", "tendens", "izuch", "uchit", "learn", "research", "tadqiqot", "issledov", "tahlil", "analiz", "analys", "organish"]),
 }
@@ -290,6 +292,10 @@ class MoonBot:
         for key in ["ready", "creator", "marketing", "sales", "curator", "finance", "learning", "ceo"]:
             if any(w in low or w in norm(low) for w in AGENTS[key][1]):
                 return key
+        if low.strip() in ("it", "ит"):
+            return "it"
+        if low.strip() in ("qa", "кьюэй"):
+            return "qa"
         return None
 
     def learn_topic(self, m):
@@ -388,7 +394,7 @@ class MoonBot:
         cmd = text.split()[0].lower() if text.startswith("/") else None
         if cmd in ("/start", "/yordam", "/help"):
             return self.send("Moonlight AI бошқарув боти.\nВазифани Direktor топигига оддий тилда ёзинг (ўзбекча кирилл/лотин, русча, тожикча, инглизча): AI CEO уни тегишли агентга беради.\n"
-                             "Хизмат буйруқлари: /holat, /topiklar, /bog <агент>", thread)
+                             "Хизмат буйруқлари: /holat, /topiklar, /bog <агент>, /diagnostika (AI IT), /qa (AI QA)", thread)
         if cmd == "/holat":
             return self.status(thread)
         if cmd == "/topiklar":
@@ -399,6 +405,10 @@ class MoonBot:
             return self.list_library(thread)
         if cmd == "/korsat":
             return self.show_library_item(text, thread)
+        if cmd in ("/diagnostika", "/it"):
+            return self.ops_async("it", thread)
+        if cmd in ("/qa", "/sifat"):
+            return self.ops_async("qa", thread)
         if cmd == "/test":
             return self.new_task("ТЕСТ: синов вазифаси", thread)
         if cmd:
@@ -411,6 +421,8 @@ class MoonBot:
             self.send("📝 Фикрингиз қабул қилинди, AI Creator қайта ишлаяпти: «%s»" % text[:200], thread)
             return self.make_video_async(pf["task"], None, thread, feedback=text)
         t = self.state["topics"].get(str(thread or 0), {})
+        if t.get("agent") in ("it", "qa"):
+            return self.ops_async(t["agent"], thread)
         if t.get("agent") != "ceo":
             return self.send("Вазифаларни Direktor топигига ёзинг: уни AI CEO қабул қилади.", thread)
         if not needs_approval(text):
@@ -532,6 +544,19 @@ class MoonBot:
     def wants_video(self, text):
         n = norm(text)
         return any(k in n for k in ("video", "reel", "ril")) and any(v in n for v in self.WANT_VIDEO_VERBS)
+
+    def ops_async(self, kind, thread):
+        """AI IT / AI QA: ҳақиқий диагностика ёки тезкор автотест (фонда), натижа шу топикка."""
+        import threading
+        from . import ops_agents
+        self.send("🛠 AI IT диагностика бошлади…" if kind == "it" else "🧪 AI QA тезкор тестларни юритяпти (≈20–60 с)…", thread)
+
+        def job():
+            try:
+                self.send(ops_agents.it_report() if kind == "it" else ops_agents.qa_report(), thread)
+            except Exception as e:
+                self.send("❌ %s хато: %s" % (kind.upper(), self.tg._redact(e)[:160]), thread)
+        threading.Thread(target=job, daemon=True).start()
 
     def make_video_async(self, task_id, topic, thread, feedback=None):
         import threading

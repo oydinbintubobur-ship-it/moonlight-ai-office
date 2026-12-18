@@ -128,11 +128,11 @@ class T(unittest.TestCase):
         env = (d / ".env").read_text(encoding="utf-8")
         self.assertIn("TELEGRAM_GROUP_ID=-100123", env); self.assertIn("TELEGRAM_OWNER_USER_ID=777", env)
         st = json.loads((d / "real" / "workspace" / "telegram" / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales"})
-        self.assertEqual(sorted(FakeTelegram.topics), ["Creator", "Direktor", "Marketing", "Sales"])
+        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready"})
+        self.assertEqual(sorted(FakeTelegram.topics), ["Creator", "Direktor", "IT", "Marketing", "QA", "Sales", "Tayyor ishlar"])
         # 3) қайта ишга туширилса, янги топик яратилмайди
         rc, out = run_py(SETUP / "telegram_setup.py", d, env=e)
-        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 4)
+        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 7)
         self.assertNotIn(tok, out)
         # REAL панел иш папкаси Telegram ҳолатидан кейин ҳам рад этилмаслиги керак (sandbox_guard ҳимояси юмшатилмайди)
         code = ("import sys; sys.path.insert(0, %r); from aico import core; from aico.storage import Store; Store(%r); print('OK')"
@@ -193,6 +193,52 @@ class T(unittest.TestCase):
         self.assertTrue(brand.COMPANY)
         src = (REPO / "src" / "aico" / "telegram_bot.py").read_text(encoding="utf-8")
         self.assertIn("brand.COMPANY", src)
+
+
+class DiagnosisOnboardingOps(unittest.TestCase):
+    def test_doctor_fixes_safely_and_never_prints_secrets(self):
+        d = sandbox()
+        (d / ".env.example").write_text((REPO / ".env.example").read_text(encoding="utf-8"), encoding="utf-8")
+        common_env = d / ".env"
+        shutil.copy(d / ".env.example", common_env)
+        secret = "SUPERSECRETVALUE123456"
+        with open(common_env, "a", encoding="utf-8") as f:
+            f.write("\nSTUDIO_PASSPHRASE=%s\n" % secret)
+        rc, out = run_py(SETUP / "doctor.py", d, "--json")
+        data = json.loads(out.strip().splitlines()[-1])
+        self.assertNotIn(secret, out)
+        self.assertTrue(all(r["status"] in ("ok", "warn", "fail", "info") for r in data["rows"]))
+        self.assertFalse((d / "real" / "workspace" / "REAL_WORKSPACE.txt").exists())          # --fix бўлмаса тегмайди
+        rc, out = run_py(SETUP / "doctor.py", d, "--fix", "--json")
+        self.assertTrue((d / "real" / "workspace" / "REAL_WORKSPACE.txt").exists())
+        self.assertTrue((d / "config" / "company.json").exists())
+
+    def test_onboarding_is_one_time(self):
+        d = sandbox()
+        rc, out = run_py(SETUP / "onboard.py", d)
+        self.assertEqual(rc, 1)                                                              # маълумотсиз тугалланмайди
+        rc, out = run_py(SETUP / "onboard.py", d, "--name", "Тест ЖШЖ", "--description", "оддий тавсиф", "--consent-public-repo")
+        self.assertEqual(rc, 0, out)
+        c = json.loads((d / "config" / "company.json").read_text(encoding="utf-8"))
+        self.assertTrue(c["onboarded"] and c["company_name"] == "Тест ЖШЖ" and c["consents"]["public_studio_repo"])
+        self.assertFalse(c["consents"]["cloudflare_account_changes"])                        # берилмаган розилик ёқилмайди
+        rc, out = run_py(SETUP / "onboard.py", d, "--consent-autostart")                     # қайта сўрамайди, ном сақланади
+        c = json.loads((d / "config" / "company.json").read_text(encoding="utf-8"))
+        self.assertEqual((rc, c["company_name"], c["consents"]["autostart"]), (0, "Тест ЖШЖ", True))
+
+    def test_it_and_qa_agents_exist_and_it_report_is_safe(self):
+        from aico import ops_agents
+        self.assertTrue((REPO / ".claude" / "agents" / "ai-it.md").exists() and (REPO / ".claude" / "agents" / "ai-qa.md").exists())
+        rep = ops_agents.it_report(net=False)
+        self.assertIn("AI IT", rep)
+        self.assertNotRegex(rep, r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
+
+    def test_telegram_topics_include_it_qa_ready(self):
+        c = json.loads((REPO / "config" / "company.example.json").read_text(encoding="utf-8"))
+        for t in ("IT", "QA", "Tayyor ishlar"):
+            self.assertIn(t, c["telegram_topics"])
+        import telegram_setup
+        self.assertEqual((telegram_setup.AGENT_OF["it"], telegram_setup.AGENT_OF["qa"], telegram_setup.AGENT_OF["tayyor ishlar"]), ("it", "qa", "ready"))
 
 
 class SecretScan(unittest.TestCase):

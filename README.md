@@ -18,7 +18,8 @@ https://github.com/oydinbintubobur-ship-it/moonlight-ai-office — шуни ўр
 | **AI Marketing** | Тасдиқланган билим базаси (KB) асосида бриф ва контент матни | KB + бренд овози + тақиқланган ваъдалар |
 | **AI Creator** | Сценарий ва 9:16 видео (Remotion + FFmpeg), «Тайёр ишлар»га қўяди | Локал рендер, пулсиз |
 | **AI Sales** | Лидларни сифатлайди (контактсиз кўринишда) | `real/data/leads.json` |
-| **Telegram** | Форум-гуруҳ, топиклар (Direktor/Marketing/Creator/Sales), бошқарув боти | Расмий Bot API (шахсий аккаунт эмас) |
+| **AI IT / AI QA** | IT: диагностика (`/diagnostika`, IT топиги); QA: тезкор автотест (`/qa`, QA топиги) | `setup/doctor.py`, `tests/` — LLM'сиз, ҳақиқий текширув |
+| **Telegram** | Форум-гуруҳ, топиклар (Direktor/Marketing/Creator/Sales/IT/QA/Tayyor ishlar), бошқарув боти (long polling: ташқи сервер/webhook керак эмас) | Расмий Bot API (шахсий аккаунт эмас) |
 | **Овозли бошқарув** | Овозли хабар → матн → топшириқ | Локал `faster-whisper` (бепул, ихтиёрий) |
 | **Булут** | Ҳар 5 дақиқада расписание, шифрланган маълумот, буйруқлар навбати | GitHub Actions + Cloudflare Worker/D1 (бепул тариф) |
 | **Веб-платформа** | Телефондан кириш, агентлар ҳолати, тайёр видеолар, тасдиқ, CEO'га буйруқ | PWA, QR билан кириш |

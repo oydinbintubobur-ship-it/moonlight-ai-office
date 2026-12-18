@@ -33,6 +33,34 @@ def sh(args, cwd=None, timeout=900, env=None):
 
 
 # ---------------------------------------------------------------- қадамлар: (nom, тавсиф, run(ctx)->(status,note), check()->bool)
+def s_diagnosis(ctx):
+    """AUTO-DIAGNOSIS: doctor хавфсиз тузатишларни ўзи қилади; ўрнатиб бўлмайдиган дастурни аниқ буйруқ билан айтади."""
+    import doctor
+    rows, fixed = doctor.check(net=False, fix=True)
+    bad = [r for r in rows if r["status"] == "fail"]
+    warn = [r for r in rows if r["status"] == "warn"]
+    if bad:
+        return "error", "; ".join("%s → %s" % (r["name"], r["fix"] or r["note"]) for r in bad)
+    return "done", "тизим тайёр (огоҳлантириш: %d%s)" % (len(warn), "; тузатилди: " + ", ".join(fixed) if fixed else "")
+
+
+def c_diagnosis():
+    return False                                    # ҳар ишга туширишда қайта текширилади
+
+
+def s_onboarding(ctx):
+    import onboard
+    if onboard.done():
+        return "done", "компания маълумоти бор: %s (қайта сўралмайди)" % onboard.load().get("company_name")
+    return "waiting_user", ("БИР МАРТА: компания номи ва тавсифини эгадан олиб ёзинг: python setup/onboard.py --name \"...\" --description \"...\" "
+                            "[--consent-public-repo --consent-cloudflare --consent-autostart] — розилик флагларини фақат эганинг аниқ «ҳа»си билан")
+
+
+def c_onboarding():
+    import onboard
+    return onboard.done()
+
+
 def s_preflight(ctx):
     miss = []
     if sys.version_info < (3, 10):
@@ -176,8 +204,10 @@ def c_voice():
     return False
 
 
-STEPS = [("preflight", "Дастурлар (Python, Node, FFmpeg, git)", s_preflight, c_preflight, True),
+STEPS = [("diagnosis", "Авто-диагностика (дастурлар, аккаунтлар, рухсатлар)", s_diagnosis, c_diagnosis, True),
+         ("preflight", "Дастурлар (Python, Node, FFmpeg, git)", s_preflight, c_preflight, True),
          ("config", ".env, конфиг, тасодифий сирлар", s_config, c_config, True),
+         ("onboarding", "Бир марталик онбординг (компания маълумоти, розиликлар)", s_onboarding, c_onboarding, True),
          ("python", "Python код текшируви", s_python, c_python, True),
          ("node", "Node боғлиқликлари", s_node, c_node, True),
          ("selftest", "Автотестлар", s_selftest, c_selftest, False),
