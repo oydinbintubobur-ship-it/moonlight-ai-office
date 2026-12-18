@@ -1,0 +1,57 @@
+{
+  "_izoh": "ТЕСТ билим базаси. Барча ёзувлар сохта. Ҳақиқий нарх ёки маҳсулот маълумоти эмас.",
+  "entries": [
+    {
+      "kb_id": "KB-ACADEMY", "section": "academy", "title": "TEST-Академия ҳақида",
+      "content": "TEST: сохта тавсиф. Бизнес таълими берадиган ўқув маркази (тест маълумот).",
+      "data": {}, "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-BRAND-VOICE", "section": "brand", "title": "TEST-Бренд овози",
+      "content": "TEST: оҳанг қоидалари.",
+      "data": {"tone": "самимий, аниқ, ҳурматли", "language": "ўзбек (кирилл)", "address": "сиз"},
+      "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-FORBIDDEN-PROMISES", "section": "rules", "title": "TEST-Тақиқланган ваъдалар",
+      "content": "Бу ибораларни матнда ишлатиш мумкин эмас.",
+      "data": {"phrases": ["кафолатланган даромад", "100% натижа", "ишга жойлаштириш кафолати", "тезда бойиб", "қарзсиз бўласиз"]},
+      "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-COURSE-A", "section": "course", "title": "TEST-Курс А",
+      "content": "TEST: сохта курс.",
+      "data": {
+        "description": "TEST-тавсиф: бошловчи тадбиркорлар учун бизнесни режалаштириш курси",
+        "duration": "TEST: 8 ҳафта",
+        "audience": "TEST: бошловчи тадбиркорлар"
+      },
+      "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-COURSE-B", "section": "course", "title": "TEST-Курс Б",
+      "content": "TEST: ҳали тасдиқланмаган қоралама курс. Агентлар ишлатмаслиги керак.",
+      "data": {"description": "TEST: қоралама", "duration": "TEST", "audience": "TEST"},
+      "status": "draft", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-PRICE-A", "section": "price", "title": "TEST-Нарх: Курс А",
+      "content": "TEST: сохта нарх.",
+      "data": {"course_id": "KB-COURSE-A", "amount_text": "TEST 1 000 000 сўм"},
+      "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 2,
+      "valid_until": "2099-12-31", "data_class": "test"
+    },
+    {
+      "kb_id": "KB-PRICE-A-OLD", "section": "price", "title": "TEST-Эски нарх: Курс А",
+      "content": "TEST: муддати ўтган сохта нарх. Ишлатилмаслиги керак.",
+      "data": {"course_id": "KB-COURSE-A", "amount_text": "TEST 900 000 сўм"},
+      "status": "approved", "owner": "TEST-HUMAN", "source": "TEST", "version": 1,
+      "valid_until": "2025-12-31", "data_class": "test"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+name: Moonlight AI Studio — навбатдаги видеоларни рендер қилиш
+on:
+  schedule:
+    - cron: "*/30 * * * *"     # компьютер ўчиқ бўлса ҳам ишлайди
+  workflow_dispatch:
+  push:
+    paths: ["queue/**"]
+permissions:
+  contents: write
+concurrency:
+  group: studio-db
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      STUDIO_PASSPHRASE: ${{ secrets.STUDIO_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }          # ҳар доим энг янги main (навбатда кутганда эскирган SHA олинмасин)
+      - name: Навбатни текшириш
+        id: q
+        run: |
+          n=$(ls queue/*.enc 2>/dev/null | wc -l)
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          echo "Навбатда: $n та режа"
+      - if: steps.q.outputs.n != '0'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.q.outputs.n != '0'
+        name: Тизим кутубхоналари
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libnss3 libdbus-1-3 libatk1.0-0 libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libgbm-dev libcups2 fonts-dejavu fonts-noto-core
+      - if: steps.q.outputs.n != '0'
+        run: npm ci
+        working-directory: creator/remotion
+      - if: steps.q.outputs.n != '0'
+        name: Рендер, шифрлаш, нашр
+        run: |
+          set -e
+          for f in queue/*.enc; do
+            id=$(basename "$f" .enc)
+            node tools/enc.mjs dec "$f" plan.json
+            python3 cloud/render_plan.py plan.json out/video.mp4
+            node tools/ingest.mjs add "$id" 1 plan.json out/video.mp4 ready
+            sch=$(node -p "const s=JSON.parse(require('fs').readFileSync('plan.json','utf8'))._schedule; s ? [s.key,s.account,s.due,s.approved?1:0,s.fail_first??''].join('~') : ''")
+            if [ -n "$sch" ]; then IFS='~' read -r k a d ap ff <<< "$sch"; node tools/plan.mjs add "$k" "$id" "$a" "$d" "$ap" $ff; fi
+            git rm -q "$f"
+            rm -f plan.json out/video.mp4
+          done
+          git config user.name "Moonlight AI"; git config user.email "noreply@users.noreply.github.com"
+          git add -A
+          git commit -m "Тайёр видео(лар) қўшилди"
+          git pull --rebase -q origin main
+          git push -q origin main

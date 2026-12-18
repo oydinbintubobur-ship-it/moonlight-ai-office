@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="robots" content="noindex,nofollow">
+<title>Moonlight AI Studio</title>
+<style>
+:root{--bg:#0b1020;--card:#151b34;--ink:#eef1ff;--mute:#9aa3c7;--ok:#2fd6a3;--warn:#ffcc4d;--bad:#ff6b6b;--brand:#7a6cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:70px}
+header{padding:14px 16px;display:flex;gap:10px;align-items:center;border-bottom:1px solid #232a4d;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:18px;margin:0;flex:1}.wrap{max-width:720px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid #232a4d;border-radius:14px;padding:14px;margin-bottom:14px}
+video{width:100%;max-height:70vh;border-radius:10px;background:#000}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:#262e57;color:var(--ink)}button.ok{background:var(--ok);color:#06231a;font-weight:700}
+button.bad{background:#3a2030;color:var(--bad)}button.pri{background:var(--brand);font-weight:700}button:disabled{opacity:.5}
+input,textarea{width:100%;font:inherit;background:#0e1430;color:var(--ink);border:1px solid #2c3566;border-radius:10px;padding:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.mute{color:var(--mute);font-size:13px}
+.badge{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#262e57}.b-ready{background:#4a3b10;color:var(--warn)}.b-published{background:#0f3b2f;color:var(--ok)}.b-rejected{background:#3a2030;color:var(--bad)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1430;border-top:1px solid #232a4d;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border-radius:0;background:none;padding:14px 4px}nav button.on{color:var(--brand);font-weight:700}
+pre{white-space:pre-wrap;font:inherit;margin:6px 0}.hide{display:none}
+</style></head><body>
+<div id="offline" class="hide" style="background:#4a3b10;color:#ffcc4d;padding:8px 14px;text-align:center;font-size:14px"></div>
+<header><h1>🌙 Moonlight AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Қулфлаш</button></header>
+<div class="wrap">
+ <div id="login" class="card"><b>Кириш</b><p class="mute">Маълумот шифрланган. Махфий сўзни киритинг (у фақат шу қурилмада ишлатилади).</p>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Махфий сўз"><div class="row"><label class="mute"><input type="checkbox" id="rem" style="width:auto"> Шу телефонда эслаб қол</label></div>
+  <div class="row"><button class="pri" id="go">Очиш</button></div><div id="lerr" class="mute"></div></div>
+ <div id="works" class="hide"><div id="list"></div></div>
+ <div id="plan" class="hide"><div id="alerts"></div><div id="planlist"></div></div>
+ <div id="rep" class="hide"><div id="replist"></div></div>
+ <div id="cmd" class="hide"><div class="card"><b>Агентларга буйруқ</b><p class="mute">Оддий тилда ёзинг. Буйруқ шифрланиб юборилади ва AI CEO'га етказилади. Тасдиқсиз ҳеч нарса жойланмайди.</p>
+  <textarea id="ctext" rows="4" placeholder="Масалан: AI ёрдамида вақтни тежаш ҳақида видео яратиб бер"></textarea><div class="row"><button class="pri" id="csend">Юбориш</button><span class="mute" id="cinfo"></span></div></div>
+  <div class="card"><b>Созлама</b><p class="mute">Буйруқ юбориш учун GitHub токени (фақат шу репо, фақат Issues: Read and write). Токен фақат шу қурилмада сақланади.</p>
+  <input id="pat" type="password" placeholder="GitHub токени (github_pat_…)"><div class="row"><button id="psave">Сақлаш</button><span class="mute" id="pinfo"></span></div></div></div>
+</div>
+<nav class="hide" id="nav"><button data-t="works" class="on">🎬 Ишлар</button><button data-t="plan">📅 Режа</button><button data-t="rep">📊 Ҳисобот</button><button data-t="cmd">💬 Буйруқ</button></nav>
+<script>
+const REPO = "OWNER/moonlight-studio", $ = (s) => document.querySelector(s);
+let KEY = null, ITEMS = [], URLS = {};
+const enc = new TextEncoder(), dec = new TextDecoder();
+async function deriveKey(pw, salt) {
+  const b = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:200000, hash:"SHA-256"}, b, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function decrypt(buf, pw) {
+  buf = new Uint8Array(buf);
+  if (dec.decode(buf.slice(0,4)) !== "MLA1") throw new Error("формат");
+  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:buf.slice(20,32)}, await deriveKey(pw, buf.slice(4,20)), buf.slice(32)));
+}
+async function encryptText(text, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, await deriveKey(pw, salt), enc.encode(text)));
+  const out = new Uint8Array(32 + ct.length); out.set(enc.encode("MLA1"),0); out.set(salt,4); out.set(iv,20); out.set(ct,32);
+  let s = ""; out.forEach((x) => s += String.fromCharCode(x)); return btoa(s);
+}
+let PW = "";
+let DB = {accounts:[],plan:[],alerts:[],log:[]}, FROMCACHE = false;
+async function getEnc(path, pw) {
+  const r = await fetch(path, {cache:"no-store"});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("сервер " + r.status);
+  if (r.headers.get("X-From-Cache")) FROMCACHE = true;
+  return JSON.parse(dec.decode(await decrypt(await r.arrayBuffer(), pw)));
+}
+async function loadAll(pw) {
+  FROMCACHE = false;
+  const idx = await getEnc("data/index.enc", pw), db = await getEnc("data/db.enc", pw);
+  ITEMS = idx || []; DB = db || {accounts:[],plan:[],alerts:[],log:[]};
+  const o = $("#offline");
+  if (FROMCACHE || !navigator.onLine) { o.textContent = "📴 Оффлайн: аввал сақланган маълумот кўрсатилмоқда. AI вазифалар ва буйруқлар ўчирилган."; o.classList.remove("hide"); }
+  else o.classList.add("hide");
+  $("#csend").disabled = !navigator.onLine;
+}
+async function unlock(pw) {
+  $("#lerr").textContent = "очилмоқда…";
+  try { await loadAll(pw); } catch (e) { $("#lerr").textContent = "Махфий сўз нотўғри ёки маълумот ўқилмади."; return false; }
+  PW = pw; $("#login").classList.add("hide"); $("#works").classList.remove("hide"); $("#nav").classList.remove("hide"); $("#lock").classList.remove("hide");
+  $("#st").textContent = "🔓"; renderAll(); return true;
+}
+async function refresh() { if (!PW) return; try { await loadAll(PW); renderAll(); } catch (e) { const o = $("#offline"); o.textContent = "📴 Сервер билан алоқа йўқ. Кэшдаги маълумот кўрсатилмоқда."; o.classList.remove("hide"); } }
+window.addEventListener("online", () => { $("#offline").textContent = "🔄 Интернет қайтди, янгиланмоқда…"; refresh(); });
+window.addEventListener("offline", () => { const o = $("#offline"); o.textContent = "📴 Оффлайн: кэшдаги маълумот. AI вазифалар ўчирилган."; o.classList.remove("hide"); $("#csend").disabled = true; });
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+const BAD = {ready:"Кўриб чиқишни кутяпти", approved_for_instagram:"Маъқул · жойланмаган", published:"Instagram'га жойланган", rejected:"Рад этилган", reworking:"Қайта ишланяпти"};
+function el(t, a, ...k) { const e = document.createElement(t); for (const [x, v] of Object.entries(a||{})) { if (x.startsWith("on")) e.addEventListener(x.slice(2), v); else if (x === "class") e.className = v; else e.setAttribute(x, v); } for (const c of k.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? "")); return e; }
+function renderAll() { render(); renderPlan(); renderRep(); }
+function render() {
+  const box = $("#list"); box.replaceChildren();
+  if (!ITEMS.length) box.append(el("div", {class:"card mute"}, "Ҳозирча тайёр иш йўқ."));
+  for (const it of ITEMS) {
+    const v = el("video", {controls:"", playsinline:"", preload:"none"}), card = el("div", {class:"card"});
+    const play = el("button", {class:"pri", onclick: async (e) => {
+      e.target.disabled = true; e.target.textContent = "юкланмоқда…";
+      try {
+        if (!URLS[it.file]) { const r = await fetch("data/" + it.file); URLS[it.file] = URL.createObjectURL(new Blob([await decrypt(await r.arrayBuffer(), PW)], {type:"video/mp4"})); }
+        v.src = URLS[it.file]; v.classList.remove("hide"); e.target.remove(); v.play().catch(()=>{});
+      } catch (er) { e.target.textContent = "хато, қайта уриниш"; e.target.disabled = false; }
+    }}, "▶ Видеони кўриш");
+    v.classList.add("hide");
+    card.append(el("div", {class:"row"}, el("b", {}, it.id + " · v" + it.version), el("span", {class:"badge b-" + it.status}, BAD[it.status] || it.status)),
+      el("div", {}, "ҲУК: " + it.hook), el("pre", {class:"mute"}, (it.points||[]).map((p,i) => (i+1)+") "+p.title+" — "+p.text).join("\n")),
+      el("pre", {}, (it.caption||"") + "\n" + (it.hashtags||[]).join(" ")), play, v);
+    if (it.status === "ready") card.append(el("div", {class:"row"},
+      el("button", {class:"ok", onclick: () => decide(it, "approve")}, "✅ Маъқул"),
+      el("button", {onclick: () => decide(it, "rework")}, "🔄 Қайта ишла"),
+      el("button", {class:"bad", onclick: () => decide(it, "reject")}, "❌ Рад этаман")));
+    box.append(card);
+  }
+}
+
+const PST = {scheduled:["Режалаштирилган","ready"], awaiting_approval:["Тасдиқ кутяпти","ready"], publishing:["Жойланмоқда…",""], retry:["Қайта уриниш кутилмоқда","ready"],
+  published:["Жойланди","published"], failed:["Жойланмади","rejected"], skipped_policy:["Қоида бўйича ўтказилди","rejected"], needs_review:["Қўлда текшириш керак","rejected"], rejected:["Рад этилган","rejected"]};
+const fmt = (t) => t ? new Date(t).toLocaleString("uz-Cyrl-UZ", {timeZone:"Asia/Tashkent", dateStyle:"medium", timeStyle:"short"}) : "—";
+async function planDecide(it, d) {
+  if (d === "approve" && !confirm("Бу постни кўрсатилган вақтда АВТОМАТИК жойлашга рухсат берасизми?")) return;
+  if (await sendCmd({type:"plan_decision", key:it.key, decision:d})) { it.status = d === "approve" ? "scheduled" : "rejected"; it.approved = d === "approve"; renderPlan(); alert("Қарор юборилди. Булут уни бир неча дақиқада қўллайди."); }
+}
+function renderPlan() {
+  const a = $("#alerts"); a.replaceChildren();
+  for (const x of (DB.alerts || []).filter((x) => !x.closed).slice(0, 8)) a.append(el("div", {class:"card", style:"border-color:#ffcc4d"}, "⚠️ " + x.msg, el("div", {class:"mute"}, fmt(x.ts))));
+  const box = $("#planlist"); box.replaceChildren();
+  if (!(DB.plan || []).length) box.append(el("div", {class:"card mute"}, "Режа бўш."));
+  for (const it of [...(DB.plan || [])].sort((x, y) => y.due.localeCompare(x.due))) {
+    const acct = (DB.accounts || []).find((q) => q.id === it.account), [t, c] = PST[it.status] || [it.status, ""];
+    const sim = it.url && it.url.includes("sim.moonlight.invalid");
+    const card = el("div", {class:"card"}, el("div", {class:"row"}, el("b", {}, fmt(it.due)), el("span", {class:"badge b-" + c}, t)),
+      el("div", {class:"mute"}, "Аккаунт: " + (acct ? acct.handle + (acct.auto ? " · автоматик" : " · қўлда тасдиқ") : it.account) + " · Видео: " + it.video_id),
+      el("div", {class:"mute"}, "Уриниш: " + (it.attempts || 0) + "/" + (it.max || 4) + (it.next_try && it.status === "retry" ? " · кейингиси: " + fmt(it.next_try) : "")));
+    if (it.error) card.append(el("div", {class:"mute", style:"color:#ff6b6b"}, "Хато: " + it.error));
+    if (it.post_id) card.append(el("div", {}, "ID: " + it.post_id + (sim ? "  (СИМУЛЯЦИЯ: ҳақиқий пост эмас)" : "")), sim ? el("div", {class:"mute"}, it.url) : el("a", {href:it.url, target:"_blank", rel:"noopener", style:"color:#7ff0c8"}, it.url));
+    if (!it.approved && ["awaiting_approval", "scheduled"].includes(it.status)) card.append(el("div", {class:"row"}, el("button", {class:"ok", onclick:() => planDecide(it, "approve")}, "✅ Автоматик жойлашга рухсат"), el("button", {class:"bad", onclick:() => planDecide(it, "reject")}, "❌ Рад")));
+    box.append(card);
+  }
+}
+function renderRep() {
+  const b = $("#replist"); b.replaceChildren(); const P = DB.plan || [], cnt = {};
+  for (const it of P) cnt[it.status] = (cnt[it.status] || 0) + 1;
+  b.append(el("div", {class:"card"}, el("b", {}, "Режа ҳолати"), ...Object.entries(cnt).map(([k, v]) => el("div", {}, (PST[k] ? PST[k][0] : k) + ": " + v)), P.length ? "" : el("div", {class:"mute"}, "маълумот йўқ")));
+  b.append(el("div", {class:"card"}, el("b", {}, "Аккаунтлар"), ...(DB.accounts || []).map((q) => el("div", {class:"mute"}, q.handle + " (" + q.platform + ") — " + (q.auto ? "автоматик жойлаш РУХСАТ" : "автоматик жойлаш ТАҚИҚЛАНГАН")))));
+  b.append(el("div", {class:"card"}, el("b", {}, "Охирги ҳодисалар"), ...(DB.log || []).slice(0, 12).map((l) => el("div", {class:"mute"}, fmt(l.ts) + " — " + l.msg))));
+}
+async function sendCmd(obj) {
+  if (!navigator.onLine) { alert("Оффлайн: буйруқ юбориб бўлмайди."); return false; }
+  const pat = localStorage.getItem("ml_pat");
+  if (!pat) { alert("Аввал «Буйруқ» бўлимида GitHub токенини сақланг."); return false; }
+  const body = await encryptText(JSON.stringify({...obj, ts: Date.now()}), PW);
+  const r = await fetch(`https://api.github.com/repos/${REPO}/issues`, {method:"POST", headers:{Authorization:"Bearer " + pat, Accept:"application/vnd.github+json"}, body: JSON.stringify({title:"cmd", body})});
+  if (!r.ok) { alert("Юбориб бўлмади: " + r.status); return false; } return true;
+}
+async function decide(it, d) {
+  let feedback = null;
+  if (d === "rework") { feedback = prompt("Нимани ўзгартирай?"); if (!feedback) return; }
+  if (d === "approve" && !confirm("Маъқул қайд этилади. Instagram'га ҲАЛИ жойланмайди. Давом этамизми?")) return;
+  if (await sendCmd({type:"decision", task:it.id, version:it.version, decision:d, feedback})) { it.status = d === "approve" ? "approved_for_instagram" : d === "reject" ? "rejected" : "reworking"; renderAll(); alert("Қарор юборилди. Компьютердаги платформа уни олганда кучга киради."); }
+}
+$("#go").onclick = async () => { const pw = $("#pw").value; if (pw.length < 8) return; if (await unlock(pw) && $("#rem").checked) localStorage.setItem("ml_pw", pw); };
+$("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
+$("#lock").onclick = () => { localStorage.removeItem("ml_pw"); location.reload(); };
+$("#csend").onclick = async () => { const t = $("#ctext").value.trim(); if (t.length < 5) return; $("#cinfo").textContent = "юборилмоқда…"; if (await sendCmd({type:"task", text:t})) { $("#cinfo").textContent = "Юборилди ✔"; $("#ctext").value = ""; } else $("#cinfo").textContent = ""; };
+$("#psave").onclick = () => { const v = $("#pat").value.trim(); if (v) { localStorage.setItem("ml_pat", v); $("#pat").value = ""; $("#pinfo").textContent = "Сақланди ✔"; } };
+if (localStorage.getItem("ml_pat")) $("#pinfo").textContent = "Токен сақланган ✔";
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b)); for (const id of ["works","plan","rep","cmd"]) $("#" + id).classList.toggle("hide", b.dataset.t !== id); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const saved = localStorage.getItem("ml_pw"); if (saved) unlock(saved);
+</script></body></html>

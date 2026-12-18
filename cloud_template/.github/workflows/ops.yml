@@ -1,0 +1,56 @@
+name: Moonlight AI Office — worker (жойлаш, назорат, буйруқлар)
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      cmd:
+        description: "Шифрланган буйруқ (Cloudflare Worker юборади)"
+        required: false
+        default: ""
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: studio-db
+  cancel-in-progress: false
+jobs:
+  ops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      STUDIO_PASSPHRASE: ${{ secrets.STUDIO_PASSPHRASE }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }          # ҳар доим энг янги main (навбатда кутганда эскирган SHA олинмасин)
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Worker ва назорат (AI/Claude керак эмас)
+        if: github.event_name != 'issues' && inputs.cmd == ''
+        run: |
+          node tools/worker.mjs
+          node tools/guard.mjs
+      - name: Телефондан келган буйруқ
+        if: github.event_name == 'issues' && github.event.issue.title == 'cmd'
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          r=$(node tools/cmd.mjs | grep '^RESULT=' | tail -1)
+          echo "$r"
+          case "$r" in
+            RESULT=applied*|RESULT=invalid|RESULT=notfound|RESULT=toolate)
+              gh issue comment "$NUM" -b "Буйруқ: ${r#RESULT=}"; gh issue close "$NUM" ;;
+          esac
+      - name: Worker орқали келган буйруқ (Cloudflare → GitHub)
+        if: github.event_name == 'workflow_dispatch' && inputs.cmd != ''
+        env:
+          ISSUE_BODY: ${{ inputs.cmd }}
+        run: |
+          r=$(node tools/cmd.mjs | grep '^RESULT=' | tail -1)
+          echo "$r"

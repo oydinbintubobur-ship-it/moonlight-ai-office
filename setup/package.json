@@ -1,0 +1,7 @@
+{
+  "name": "moonlight-setup-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Setup ёрдамчи: QR кириш саҳифасини локал яратиш",
+  "dependencies": {"qrcode-generator": "1.4.4"}
+}

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-192.png"><meta name="robots" content="noindex,nofollow">
+<title>Moonlight AI Office</title>
+<style>
+:root{--bg:#0b1020;--card:#151b34;--ink:#eef1ff;--mute:#9aa3c7;--ok:#2fd6a3;--warn:#ffcc4d;--bad:#ff6b6b;--brand:#7a6cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:74px}
+header{padding:12px 16px;display:flex;gap:10px;align-items:center;border-bottom:1px solid #232a4d;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:18px;margin:0;flex:1}.wrap{max-width:760px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid #232a4d;border-radius:14px;padding:14px;margin-bottom:12px}
+video{width:100%;max-height:70vh;border-radius:10px;background:#000}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:#262e57;color:var(--ink)}button.ok{background:var(--ok);color:#06231a;font-weight:700}
+button.bad{background:#3a2030;color:var(--bad)}button.pri{background:var(--brand);font-weight:700}button:disabled{opacity:.5}
+input,textarea{width:100%;font:inherit;background:#0e1430;color:var(--ink);border:1px solid #2c3566;border-radius:10px;padding:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.mute{color:var(--mute);font-size:13px}
+.badge{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#262e57}.b-warn{background:#4a3b10;color:var(--warn)}.b-ok{background:#0f3b2f;color:var(--ok)}.b-bad{background:#3a2030;color:var(--bad)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1430;border-top:1px solid #232a4d;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border-radius:0;background:none;padding:12px 2px;font-size:13px}nav button.on{color:var(--brand);font-weight:700}
+pre{white-space:pre-wrap;font:inherit;margin:6px 0}.hide{display:none}
+</style></head><body>
+<div id="offline" class="hide" style="padding:8px 14px;text-align:center;font-size:14px"></div>
+<header><h1>🌙 Moonlight AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Чиқиш</button></header>
+<div class="wrap">
+ <div id="login" class="card"><b>Шахсий кириш</b><p class="mute">Махфий сўзни киритинг. Маълумот шифрланган: сўз сизнинг қурилмангизда қолади, серверга фақат текширгич юборилади.</p>
+  <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Махфий сўз"><div class="row"><label class="mute"><input type="checkbox" id="show" style="width:auto"> Сўзни кўрсат</label> <label class="mute"><input type="checkbox" id="rem" style="width:auto"> Шу қурилмада эслаб қол</label></div>
+  <div class="row"><button class="pri" id="go">Кириш</button></div><div id="lerr" class="mute" style="color:#ffcc4d"></div></div>
+ <div id="office" class="hide"></div>
+ <div id="works" class="hide"></div>
+ <div id="plan" class="hide"><div id="alerts"></div><div id="planlist"></div></div>
+ <div id="rep" class="hide"></div>
+ <div id="cmd" class="hide"><div class="card"><b>AI CEO'га буйруқ</b><p class="mute">Оддий тилда ёзинг. Буйруқ шифрланади. Интернет бўлмаса, навбатга сақланади ва алоқа қайтганда ўзи юборилади. AI буйруқни компьютердаги Claude ишлаганда бажаради. Тасдиқсиз ҳеч нарса жойланмайди.</p>
+  <textarea id="ctext" rows="4" placeholder="Масалан: AI ёрдамида вақтни тежаш ҳақида видео режасини тузиб бер"></textarea><div class="row"><button class="pri" id="csend">Юбориш</button><span class="mute" id="cinfo"></span></div></div>
+  <div class="card"><b>Буйруқлар тарихи</b><div id="hist"></div></div></div>
+</div>
+<nav class="hide" id="nav"><button data-t="office" class="on">🏢 Офис</button><button data-t="works">🎬 Ишлар</button><button data-t="plan">📅 Режа</button><button data-t="rep">📊 Ҳисобот</button><button data-t="cmd">💬 CEO</button></nav>
+<script>
+const $ = (s) => document.querySelector(s), enc = new TextEncoder(), dec = new TextDecoder();
+const TABS = ["office", "works", "plan", "rep", "cmd"];
+let PW = "", TOK = null, ITEMS = [], DB = {accounts:[],plan:[],alerts:[],log:[]}, SNAP = null, SCHED = null, FROMCACHE = false, URLS = {}, FLUSHING = false, NETFAIL = false;
+const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
+const b64 = (u8) => { let s = ""; u8.forEach((x) => s += String.fromCharCode(x)); return btoa(s); };
+async function pbkdf(pw, salt, iter, bits) {
+  const b = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits", "deriveKey"]);
+  return bits ? new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2", salt, iterations:iter, hash:"SHA-256"}, b, bits))
+    : crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:iter, hash:"SHA-256"}, b, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+const dk = (pw, salt) => pbkdf(pw, salt, 200000, 0);
+async function decrypt(buf, pw) {
+  buf = new Uint8Array(buf); if (dec.decode(buf.slice(0,4)) !== "MLA1") throw new Error("формат");
+  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:buf.slice(20,32)}, await dk(pw, buf.slice(4,20)), buf.slice(32)));
+}
+async function encryptText(text, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, await dk(pw, salt), enc.encode(text)));
+  const out = new Uint8Array(32 + ct.length); out.set(enc.encode("MLA1"),0); out.set(salt,4); out.set(iv,20); out.set(ct,32); return b64(out);
+}
+const verifier = async (pw) => b64(await pbkdf(pw, enc.encode("moonlight-login-v1"), 100000, 256));
+const rid = () => b64(crypto.getRandomValues(new Uint8Array(18))).replace(/[+/=]/g, "x");
+
+// ---------- тармоқ ----------
+async function login() {
+  const r = await fetch("/api/login", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({v: await verifier(PW)})});
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 429) throw Object.assign(new Error(d.error || "рад этилди"), {auth:true});
+  if (!r.ok) throw new Error("сервер " + r.status);
+  TOK = d.token; ls.set("ml_tok", {token: d.token, exp: d.exp});
+}
+async function api(path, init = {}, retry = true) {
+  const r = await fetch(path, {...init, headers: {...(init.headers||{}), Authorization: "Bearer " + (TOK || ""), ...(init.body ? {"content-type":"application/json"} : {})}, cache:"no-store"});
+  if (r.status === 401 && retry && navigator.onLine) { await login(); return api(path, init, false); }
+  return r;
+}
+async function getEnc(name) {
+  const r = await api("/api/data/" + name);
+  if (r.status === 404) return null;
+  if (r.status === 401) throw new Error("401");
+  if (!r.ok) throw new Error("сервер " + r.status);
+  if (r.headers.get("X-From-Cache")) FROMCACHE = true;
+  return JSON.parse(dec.decode(await decrypt(await r.arrayBuffer(), PW)));
+}
+async function loadAll() {
+  FROMCACHE = false;
+  const [idx, db, snap] = await Promise.all([getEnc("index.enc"), getEnc("db.enc"), getEnc("snap.enc")]);
+  ITEMS = idx || []; DB = db || {accounts:[],plan:[],alerts:[],log:[]}; SNAP = snap;
+  if (navigator.onLine && !FROMCACHE) { try { const r = await api("/api/sched"); SCHED = r.ok ? await r.json() : null; } catch { SCHED = null; } } else SCHED = null;
+  banner();
+}
+function banner() {
+  const o = $("#offline"), q = ls.get("ml_q", []).length;
+  if (!navigator.onLine || FROMCACHE || NETFAIL) { o.textContent = "📴 Оффлайн: охирги сақланган маълумот кўрсатилмоқда." + (q ? " Навбатда " + q + " та буйруқ: алоқа қайтганда юборилади." : " Буйруқлар навбатга сақланади."); o.style.cssText = "background:#4a3b10;color:#ffcc4d"; o.classList.remove("hide"); }
+  else if (q) { o.textContent = "⏳ " + q + " та буйруқ юборилмоқда…"; o.style.cssText = "background:#262e57;color:#eef1ff"; o.classList.remove("hide"); }
+  else o.classList.add("hide");
+}
+async function unlock(pw, silent) {
+  PW = pw; $("#lerr").textContent = silent ? "" : "текширилмоқда…";
+  const t = ls.get("ml_tok", null); TOK = t && t.exp > Date.now() / 1000 ? t.token : null;
+  try {
+    if (navigator.onLine && !TOK) await login();      // нотўғри сўз шу ерда рад этилади
+    await loadAll();
+  } catch (e) {
+    if (e.auth) { $("#lerr").textContent = e.message; PW = ""; return false; }
+    try { FROMCACHE = true; await loadAllOffline(); } catch (e2) { $("#lerr").textContent = "Кириш бажарилмади: " + (e && e.message ? e.message : "алоқа йўқ") + " / " + (e2 && e2.message ? e2.message : "кэш йўқ") + ". Интернетни текширинг ва саҳифани қайта очинг."; PW = ""; return false; }
+  }
+  $("#login").classList.add("hide"); $("#nav").classList.remove("hide"); $("#lock").classList.remove("hide"); $("#st").textContent = "🔓";
+  show(ls.get("ml_tab", "office")); renderAll(); flush(); return true;
+}
+async function loadAllOffline() {     // интернет йўқ: сўз тўғрилиги кэшдаги маълумотни очишдан билинади
+  const get = async (n) => { const r = await fetch("/api/data/" + n); if (r.status === 404) return null; if (!r.ok) throw new Error("кэш йўқ"); return JSON.parse(dec.decode(await decrypt(await r.arrayBuffer(), PW))); };
+  const [idx, db, snap] = await Promise.all([get("index.enc"), get("db.enc"), get("snap.enc")]);
+  ITEMS = idx || []; DB = db || DB; SNAP = snap; SCHED = null; banner();
+}
+async function refresh() { if (!PW) return; try { if (navigator.onLine && !TOK) await login(); await loadAll(); } catch (e) { FROMCACHE = true; try { await loadAllOffline(); } catch {} } renderAll(); }
+window.addEventListener("online", async () => { const o = $("#offline"); o.textContent = "🔄 Интернет қайтди: синхронлаш…"; o.style.cssText = "background:#262e57;color:#eef1ff"; o.classList.remove("hide"); await flush(); await refresh(); banner(); });
+window.addEventListener("offline", banner);
+setInterval(() => { if (!document.hidden && PW) { flush().then(refresh); } }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && PW) flush().then(refresh); });
+
+// ---------- буйруқ навбати (оффлайнда ҳам сақланади, такрор юборилса дубль бўлмайди) ----------
+async function enqueue(kind, obj, label) {
+  const id = rid(), body = await encryptText(JSON.stringify({...obj, id, ts: Date.now()}), PW);
+  const q = ls.get("ml_q", []); q.push({id, kind, body, label, ts: Date.now()}); ls.set("ml_q", q);
+  const h = ls.get("ml_hist", []); h.unshift({id, label, ts: Date.now(), st: "queued"}); ls.set("ml_hist", h.slice(0, 30));
+  banner(); renderHist(); flush(); return id;
+}
+function mark(id, st) { const h = ls.get("ml_hist", []), x = h.find((y) => y.id === id); if (x) x.st = st; ls.set("ml_hist", h); renderHist(); }
+async function flush() {
+  if (FLUSHING || !navigator.onLine || !PW) return; FLUSHING = true;
+  try {
+    for (const it of ls.get("ml_q", [])) {
+      let r; try { if (!TOK) await login(); r = await api("/api/cmd", {method:"POST", body: JSON.stringify({id: it.id, kind: it.kind, body: it.body})}); NETFAIL = false; } catch { NETFAIL = true; break; }
+      if (r.ok) { mark(it.id, "sent"); } else if (r.status === 400) { mark(it.id, "rejected"); } else break;
+      ls.set("ml_q", ls.get("ml_q", []).filter((x) => x.id !== it.id));
+    }
+  } finally { FLUSHING = false; banner(); }
+}
+function renderHist() {
+  const b = $("#hist"); if (!b) return; b.replaceChildren(); const h = ls.get("ml_hist", []);
+  if (!h.length) b.append(el("div", {class:"mute"}, "Ҳозирча йўқ."));
+  const L = {queued:["⏳ навбатда", "b-warn"], sent:["✔ юборилди", "b-ok"], rejected:["✖ рад этилди", "b-bad"]};
+  for (const x of h.slice(0, 12)) b.append(el("div", {class:"row"}, el("span", {class:"badge " + L[x.st][1]}, L[x.st][0]), el("span", {class:"mute"}, fmt(x.ts) + " — " + x.label)));
+}
+
+// ---------- кўриниш ----------
+function el(t, a, ...k) { const e = document.createElement(t); for (const [x, v] of Object.entries(a||{})) { if (x.startsWith("on")) e.addEventListener(x.slice(2), v); else if (x === "class") e.className = v; else e.setAttribute(x, v); } for (const c of k.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? "")); return e; }
+const fmt = (t) => t ? new Date(t).toLocaleString("uz-Cyrl-UZ", {timeZone:"Asia/Tashkent", dateStyle:"medium", timeStyle:"short"}) : "—";
+function show(t) { ls.set("ml_tab", t); document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.t === t)); for (const id of TABS) $("#" + id).classList.toggle("hide", id !== t); }
+function renderAll() { renderOffice(); renderWorks(); renderPlan(); renderRep(); renderHist(); }
+const age = () => SNAP && SNAP.ts ? Math.round((Date.now() - Date.parse(SNAP.ts)) / 60000) : null;
+function renderOffice() {
+  const b = $("#office"); b.replaceChildren();
+  const a = age(), live = a !== null && a < 15;
+  b.append(el("div", {class:"card"}, el("div", {class:"row"}, el("b", {}, "🧠 AI CEO"), el("span", {class:"badge " + (live ? "b-ok" : "b-warn")}, live ? "компьютер уланган" : SNAP ? "компьютер ўчиқ ёки алоқа йўқ" : "маълумот йўқ")),
+    el("div", {class:"mute"}, SNAP ? "Охирги синхрон: " + fmt(SNAP.ts) + " (" + (a < 60 ? a + " дақиқа" : Math.round(a / 60) + " соат") + " олдин)" : "Компьютердаги платформа ҳали маълумот юбормаган."),
+    el("div", {class:"mute"}, live ? "AI вазифалар қабул қилинади." : "AI вазифалар (Claude) компьютер ёқилганда бажарилади. Видео жойлаш бунга боғлиқ эмас: у булутда.")));
+  if (!SNAP) return;
+  const SC = {"ишлаяпти": "b-ok", "кутаяпти": "", "хатолик": "b-bad"};
+  b.append(el("div", {class:"card"}, el("b", {}, "👥 Агентлар"), ...(SNAP.agents || []).map((g) => el("div", {style:"margin-top:8px"}, el("div", {class:"row", style:"margin-top:0"}, el("span", {class:"badge " + (SC[g.state] ?? "b-warn")}, g.state || (g.ready ? "тайёр" : "тайёр эмас")), el("b", {}, g.name)),
+    el("div", {class:"mute"}, g.role + (g.detail ? " · " + g.detail : "") + (live ? "" : " (компьютер ўчиқ: ҳолат эскирган)"))))));
+  const ap = SNAP.approvals || [];
+  b.append(el("div", {class:"card"}, el("b", {}, "✅ Тасдиқ кутаётган қарорлар (" + ap.length + ")"), ap.length ? "" : el("div", {class:"mute"}, "Йўқ."),
+    ...ap.map((x) => el("div", {style:"margin-top:8px"}, el("div", {}, x.title), el("div", {class:"mute"}, x.detail || ""), el("div", {class:"row"},
+      (x.releasable ? el("button", {class:"ok", onclick: () => appr(x, "approve")}, "Тасдиқлайман") : el("span", {class:"mute"}, "фақат рад этиш мумкин")), el("button", {class:"bad", onclick: () => appr(x, "reject")}, "Рад"))))));
+  const tk = SNAP.tasks || [];
+  b.append(el("div", {class:"card"}, el("b", {}, "📋 Вазифалар (" + tk.length + ")"), tk.length ? "" : el("div", {class:"mute"}, "Ҳозирча йўқ."),
+    ...tk.slice(0, 12).map((x) => el("div", {style:"margin-top:8px"}, el("span", {class:"badge"}, x.status), " ", el("span", {class:"mute"}, x.id + " · "), x.text,
+      x.stages ? Object.entries(x.stages).map(([k, v]) => el("details", {class:"mute"}, el("summary", {}, ({ceo:"🧠 CEO", marketing:"📣 Marketing", creator:"🎬 Creator"})[k] + ": " + (v.status === "done" ? "✔ " + (v.summary || "") : v.status === "error" ? "✖ " + (v.summary || "") : "⏳ ишлаяпти")), v.detail ? el("pre", {class:"mute"}, Object.entries(v.detail).map(([a, b]) => a + ": " + (Array.isArray(b) ? "\n  • " + b.join("\n  • ") : b)).join("\n")) : "")) : "", x.result ? el("pre", {class:"mute"}, "Натижа: " + x.result) : ""))));
+}
+async function appr(x, d) { await enqueue("local", {type:"approval", approval: x.id, decision: d}, (d === "approve" ? "Тасдиқ: " : "Рад: ") + x.title); alert("Қарор навбатга олинди ва юборилади."); }
+const BAD = {ready:["Кўриб чиқишни кутяпти","b-warn"], approved_for_instagram:["Маъқул · жойланмаган","b-ok"], published:["Instagram'га жойланган","b-ok"], rejected:["Рад этилган","b-bad"], reworking:["Қайта ишланяпти","b-warn"]};
+function renderWorks() {
+  const box = $("#works"); box.replaceChildren();
+  box.append(el("div", {class:"card"}, el("b", {}, "🎬 Тайёр ишлар (" + ITEMS.length + ")"), el("div", {class:"mute"}, "Видео шифрланган, шу қурилмада очилади.")));
+  for (const it of ITEMS) {
+    const v = el("video", {controls:"", playsinline:"", preload:"none"}), card = el("div", {class:"card"}), [bt, bc] = BAD[it.status] || [it.status, ""];
+    const play = el("button", {class:"pri", onclick: async (e) => {
+      e.target.disabled = true; e.target.textContent = "юкланмоқда…";
+      try {
+        if (!URLS[it.file]) { const r = await api("/api/data/" + it.file); if (!r.ok) throw 0; URLS[it.file] = URL.createObjectURL(new Blob([await decrypt(await r.arrayBuffer(), PW)], {type:"video/mp4"})); }
+        v.src = URLS[it.file]; v.classList.remove("hide"); e.target.remove(); v.play().catch(()=>{});
+      } catch { e.target.textContent = "очилмади (оффлайн бўлиши мумкин), қайта уриниш"; e.target.disabled = false; }
+    }}, "▶ Видеони кўриш");
+    v.classList.add("hide");
+    card.append(el("div", {class:"row"}, el("b", {}, it.id + " · v" + it.version), el("span", {class:"badge " + bc}, bt)),
+      el("div", {}, "ҲУК: " + it.hook), el("pre", {class:"mute"}, (it.points||[]).map((p,i) => (i+1)+") "+p.title+" — "+p.text).join("\n")),
+      el("pre", {}, (it.caption||"") + "\n" + (it.hashtags||[]).join(" ")), play, v);
+    if (it.status === "ready") card.append(el("div", {class:"row"}, el("button", {class:"ok", onclick: () => decide(it, "approve")}, "✅ Маъқул"), el("button", {onclick: () => decide(it, "rework")}, "🔄 Қайта ишла"), el("button", {class:"bad", onclick: () => decide(it, "reject")}, "❌ Рад")));
+    box.append(card);
+  }
+}
+async function decide(it, d) {
+  let feedback = null;
+  if (d === "rework") { feedback = prompt("Нимани ўзгартирай?"); if (!feedback) return; }
+  if (d === "approve" && !confirm("Маъқул қайд этилади. Instagram'га ҲАЛИ жойланмайди. Давом этамизми?")) return;
+  await enqueue("local", {type:"decision", task:it.id, version:it.version, decision:d, feedback}, "Видео " + it.id + ": " + ({approve:"маъқул", rework:"қайта ишла", reject:"рад"})[d]);
+  it.status = d === "approve" ? "approved_for_instagram" : d === "reject" ? "rejected" : "reworking"; renderWorks();
+}
+const PST = {scheduled:["Режалаштирилган","b-warn"], awaiting_approval:["Тасдиқ кутяпти","b-warn"], publishing:["Жойланмоқда…",""], retry:["Қайта уриниш кутилмоқда","b-warn"], published:["Жойланди","b-ok"], failed:["Жойланмади","b-bad"], skipped_policy:["Қоида бўйича ўтказилди","b-bad"], needs_review:["Қўлда текшириш керак","b-bad"], rejected:["Рад этилган","b-bad"]};
+async function planDecide(it, d) {
+  if (d === "approve" && !confirm("Бу постни кўрсатилган вақтда АВТОМАТИК жойлашга рухсат берасизми?")) return;
+  await enqueue("plan_decision", {type:"plan_decision", key:it.key, decision:d}, "Режа " + it.key + ": " + (d === "approve" ? "рухсат" : "рад"));
+  it.status = d === "approve" ? "scheduled" : "rejected"; it.approved = d === "approve"; renderPlan();
+}
+function renderPlan() {
+  const a = $("#alerts"); a.replaceChildren();
+  for (const x of (DB.alerts || []).filter((x) => !x.closed).slice(0, 8)) a.append(el("div", {class:"card", style:"border-color:#ffcc4d"}, "⚠️ " + x.msg, el("div", {class:"mute"}, fmt(x.ts))));
+  const box = $("#planlist"); box.replaceChildren();
+  if (!(DB.plan || []).length) box.append(el("div", {class:"card mute"}, "Режа бўш."));
+  for (const it of [...(DB.plan || [])].sort((x, y) => y.due.localeCompare(x.due))) {
+    const acct = (DB.accounts || []).find((q) => q.id === it.account), [t, c] = PST[it.status] || [it.status, ""], sim = it.url && it.url.includes("sim.moonlight.invalid");
+    const card = el("div", {class:"card"}, el("div", {class:"row"}, el("b", {}, fmt(it.due)), el("span", {class:"badge " + c}, t)),
+      el("div", {class:"mute"}, "Аккаунт: " + (acct ? acct.handle + (acct.auto ? " · автоматик" : " · қўлда тасдиқ") : it.account) + " · Видео: " + it.video_id),
+      el("div", {class:"mute"}, "Уриниш: " + (it.attempts || 0) + "/" + (it.max || 4) + (it.next_try && it.status === "retry" ? " · кейингиси: " + fmt(it.next_try) : "")));
+    if (it.error) card.append(el("div", {class:"mute", style:"color:#ff6b6b"}, "Хато: " + it.error));
+    if (it.post_id) card.append(el("div", {}, "ID: " + it.post_id + (sim ? "  (СИМУЛЯЦИЯ: ҳақиқий пост эмас)" : "")), sim ? el("div", {class:"mute"}, it.url) : el("a", {href:it.url, target:"_blank", rel:"noopener", style:"color:#7ff0c8"}, it.url));
+    if (!it.approved && ["awaiting_approval", "scheduled"].includes(it.status)) card.append(el("div", {class:"row"}, el("button", {class:"ok", onclick:() => planDecide(it, "approve")}, "✅ Автоматик жойлашга рухсат"), el("button", {class:"bad", onclick:() => planDecide(it, "reject")}, "❌ Рад")));
+    box.append(card);
+  }
+}
+function renderRep() {
+  const b = $("#rep"); b.replaceChildren(); const P = DB.plan || [], cnt = {}; for (const it of P) cnt[it.status] = (cnt[it.status] || 0) + 1;
+  if (SNAP && SNAP.report) b.append(el("div", {class:"card"}, el("b", {}, "🧠 AI CEO ҳисоботи"), el("pre", {}, SNAP.report), el("div", {class:"mute"}, "Янгиланган: " + fmt(SNAP.ts))));
+  b.append(el("div", {class:"card"}, el("b", {}, "📅 Режа ҳолати"), ...Object.entries(cnt).map(([k, v]) => el("div", {}, (PST[k] ? PST[k][0] : k) + ": " + v)), P.length ? "" : el("div", {class:"mute"}, "маълумот йўқ")));
+  b.append(el("div", {class:"card"}, el("b", {}, "🔐 Аккаунтлар"), ...(DB.accounts || []).map((q) => el("div", {class:"mute"}, q.handle + " (" + q.platform + ") — " + (q.auto ? "автоматик жойлаш РУХСАТ" : "автоматик жойлаш ТАҚИҚЛАНГАН")))));
+  if (SCHED) b.append(el("div", {class:"card"}, el("b", {}, "⏱ Cloudflare планировщик"), el("div", {class:"mute"}, "Охирги ишлар: " + SCHED.recent.slice(0, 3).map((x) => x.k.slice(5, 21).replace("T", " ") + " " + x.status).join(" · ")),
+    el("div", {class:"mute"}, "Ҳолатлар: " + Object.entries(SCHED.jobs).map(([k, v]) => k + " " + v).join(", "))));
+  b.append(el("div", {class:"card"}, el("b", {}, "🗒 Охирги ҳодисалар"), ...(DB.log || []).slice(0, 12).map((l) => el("div", {class:"mute"}, fmt(l.ts) + " — " + l.msg))));
+}
+$("#go").onclick = async () => { const pw = $("#pw").value.trim(); if (pw.length < 8) { $("#lerr").textContent = "Сўз жуда қисқа (" + pw.length + " белги)"; return; } if (/[^\x20-\x7E]/.test(pw)) { $("#lerr").textContent = "Сўзда лотин бўлмаган белги бор: клавиатурани ЛОТИНга ўтказинг ёки Блокнотдан кўчириб қўйинг."; return; } if (await unlock(pw) && $("#rem").checked) localStorage.setItem("ml_pw", pw); };
+$("#show").onchange = (e) => { $("#pw").type = e.target.checked ? "text" : "password"; };
+$("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
+$("#lock").onclick = async () => { for (const k of ["ml_pw", "ml_tok", "ml_hist"]) localStorage.removeItem(k); try { for (const n of await caches.keys()) if (n.startsWith("ml-data")) await caches.delete(n); } catch {} location.reload(); };
+$("#csend").onclick = async () => { const t = $("#ctext").value.trim(); if (t.length < 5) return; await enqueue("local", {type:"task", text:t}, "Топшириқ: " + t.slice(0, 60)); $("#ctext").value = ""; $("#cinfo").textContent = navigator.onLine ? "Юборилди ✔" : "Навбатга олинди ✔ (интернет қайтганда юборилади)"; };
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => show(b.dataset.t));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+const hm = location.hash.match(/^#k=(.+)$/);       // QR орқали кириш: сўз ҳаволанинг # қисмида, серверга ҳеч қачон бормайди
+if (hm) { let k = ""; try { k = decodeURIComponent(hm[1]); } catch {} history.replaceState(null, "", location.pathname); if (k.length >= 8) unlock(k).then((ok) => { if (ok) localStorage.setItem("ml_pw", k); }); }
+else { const saved = localStorage.getItem("ml_pw"); if (saved) unlock(saved, true); }
+</script></body></html>

@@ -1,0 +1,51 @@
+{
+  "_izoh": "ТЕСТ сиёсати. Тасдиқ қоидалари агент кўрсатмасида эмас, шу файлда ва gate.py кодида бажарилади.",
+  "approval_ttl_hours": 48,
+  "max_attempts_default": 2,
+  "default_for_unknown_action": "requires_approval",
+  "actions": {
+    "send_customer_message": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Мижозларга хабар юбориш"
+    },
+    "publish_ad": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Реклама ёки пост чиқариш"
+    },
+    "spend_money": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Пул сарфлаш"
+    },
+    "change_price": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Нарх ёки чегирмани ўзгартириш"
+    },
+    "access_pii": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Шахсий маълумотга кириш"
+    },
+    "legal_commitment": {
+      "requires_approval": true,
+      "risk": "юқори",
+      "reason": "Ҳуқуқий мажбурият"
+    },
+    "kb_modify": {
+      "requires_approval": true,
+      "risk": "ўрта",
+      "reason": "Билим базасини ўзгартириш"
+    }
+  },
+  "external_channels": {
+    "telegram": false,
+    "instagram": false,
+    "ads": false,
+    "email": false,
+    "sms": false
+  },
+  "_izoh_kanal": "Ташқи каналлар ЎЧИРИЛГАН. Ҳатто true қилинса ҳам юбориш адаптери йўқ: ҳеч нарса юборилмайди."
+}

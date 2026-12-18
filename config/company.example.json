@@ -1,0 +1,14 @@
+{
+  "company_name": "Moonlight AI",
+  "description": "сунъий интеллект курслари ва AI контент",
+  "language": "uz-Cyrl",
+  "github": {"studio_repo": "OWNER/moonlight-studio", "cloud_repo": "OWNER/moonlight-cloud"},
+  "platform_url": "",
+  "consents": {
+    "public_studio_repo": false,
+    "cloudflare_account_changes": false,
+    "autostart": false
+  },
+  "telegram_topics": ["Direktor", "Marketing", "Creator", "Sales"],
+  "posting": {"auto_post_real_accounts": false}
+}

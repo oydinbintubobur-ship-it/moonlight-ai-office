@@ -1,0 +1,18 @@
+{
+  "name": "moonlight-creator-remotion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Moonlight AI Creator: инфографика ва motion graphics (локал рендер)",
+  "scripts": {
+    "render:infographic": "remotion render src/index.ts Infographic ../../real/content/out/infographic_10s.mp4",
+    "render:motion": "remotion render src/index.ts MotionTitle ../../real/content/out/motion_title_8s.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550",
+    "typescript": "^7.0.2"
+  }
+}

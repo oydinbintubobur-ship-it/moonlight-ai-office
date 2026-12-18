@@ -1,0 +1,21 @@
+{
+  "_izoh": "СОХТА тест лидлар. Исмлар, телефонлар ва почталар тўқима. Ҳақиқий одамга тегишли эмас.",
+  "leads": [
+    {"lead_id": "TEST-Лид-001", "source": "TEST-Instagram", "interest_level": 3, "budget_ok": true,  "ready_in_days": 7,  "notes": "TEST: тез қарор қилади",
+     "contact": {"name": "TEST Исм 001", "phone": "+998 00 000 00 01", "email": "test001@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-002", "source": "TEST-Telegram",  "interest_level": 3, "budget_ok": true,  "ready_in_days": 30, "notes": "TEST: бироз кутади",
+     "contact": {"name": "TEST Исм 002", "phone": "+998 00 000 00 02", "email": "test002@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-003", "source": "TEST-Instagram", "interest_level": 2, "budget_ok": true,  "ready_in_days": 10, "notes": "TEST",
+     "contact": {"name": "TEST Исм 003", "phone": "+998 00 000 00 03", "email": "test003@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-004", "source": "TEST-Сайт",      "interest_level": 2, "budget_ok": false, "ready_in_days": 10, "notes": "TEST: бюджет масаласи",
+     "contact": {"name": "TEST Исм 004", "phone": "+998 00 000 00 04", "email": "test004@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-005", "source": "TEST-Telegram",  "interest_level": 1, "budget_ok": true,  "ready_in_days": 45, "notes": "TEST",
+     "contact": {"name": "TEST Исм 005", "phone": "+998 00 000 00 05", "email": "test005@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-006", "source": "TEST-Сайт",      "interest_level": 1, "budget_ok": false, "ready_in_days": 60, "notes": "TEST",
+     "contact": {"name": "TEST Исм 006", "phone": "+998 00 000 00 06", "email": "test006@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-007", "source": "TEST-Instagram", "interest_level": 3, "budget_ok": false, "ready_in_days": 5,  "notes": "TEST: жуда қизиқади",
+     "contact": {"name": "TEST Исм 007", "phone": "+998 00 000 00 07", "email": "test007@example.com"}, "data_class": "test"},
+    {"lead_id": "TEST-Лид-008", "source": "TEST-Telegram",  "interest_level": 2, "budget_ok": false, "ready_in_days": 90, "notes": "TEST",
+     "contact": {"name": "TEST Исм 008", "phone": "+998 00 000 00 08", "email": "test008@example.com"}, "data_class": "test"}
+  ]
+}

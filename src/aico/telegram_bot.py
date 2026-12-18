@@ -1,0 +1,716 @@
+# -*- coding: utf-8 -*-
+"""Moonlight AI: Telegram бошқарув боти (фақат шахсий гуруҳ).
+
+Қоидалар (кодда мажбурий):
+- Фақат .env даги TELEGRAM_GROUP_ID гуруҳидан ва TELEGRAM_OWNER_USER_ID эгасидан буйруқ қабул қилинади; бошқалар жимгина рад этилади.
+- Хабар фақат шу гуруҳга юборилади. Ижтимоий тармоқларга жойлаш, мижозга хабар юбориш КОДДА ЙЎҚ.
+- Видео/карусель/Stories гуруҳга фақат КЎРСАТИШ учун юборилади; «Тасдиқ» тугмаси фақат қарорни ёзади (жойламайди).
+- Токен фақат .env дан; логга чиқмайди. Битта нусха: қулф файли (иккита дастур бир ботни ўқимайди).
+"""
+import json
+import os
+import re
+import sys
+import time
+
+from . import brand
+from .telegram_api import ROOT, Telegram, TelegramError, load_env
+
+STATE_DIR = os.path.join(ROOT, "real", "workspace", "telegram")
+LOCK = os.path.join(STATE_DIR, "bot.lock")
+
+# Агент -> (номи, топик номи сўзлари, вазифа калит илдизлари).
+# Матн лотинга транслитерация қилинади (кирилл/лотин ўзбек, рус, тожик, инглиз бир хил тушунилади).
+AGENTS = {
+    "ceo":       ("AI CEO",       ["ceo", "direktor", "director", "директор", "бошқарув", "boshqaruv"], []),
+    "ready":     ("Тайёр ишлар",  ["tayyor", "тайёр", "готов", "ready", "done"], []),
+    "creator":   ("AI Creator",   ["creator", "креатор", "kreator", "контент", "kontent"],
+                  ["video", "reel", "ril", "karusel", "storis", "stories", "enari", "ovoz", "golos", "voice", "rasm", "foto", "photo",
+                   "roli", "montaj", "animats", "multfilm", "cartoon", "infograf", "karuse", "ssenar"]),
+    "sales":     ("AI Sales",     ["sales", "sotuv", "сотув", "савдо", "продаж", "лид", "lead"],
+                  ["sotuv", "sotish", "prodaj", "sales", "lid", "lead", "mijoz", "klient", "client", "ariza", "zayavk", "narx",
+                   "tsena", "price", "buyurtma", "zakaz", "follow", "savdo", "mijozlar"]),
+    "marketing": ("AI Marketing", ["marketing", "маркетинг", "smm"],
+                  ["marketing", "reklam", "post", "kontent", "content", "strategi", "target", "auditor", "smm", "reklama", "publik"]),
+    "curator":   ("AI Curator",   ["curator", "куратор", "kurator", "ўқувчи", "oquvchi"],
+                  ["kurator", "curator", "quvchi", "uchenik", "student", "dars", "urok", "lesson", "uy ish", "domashn", "kurs", "kursant", "talaba"]),
+    "finance":   ("AI Finance",   ["finance", "молия", "moliya", "финанс"],
+                  ["moliy", "finans", "finance", "xarajat", "harajat", "daromad", "budjet", "byudjet", "budget", "tolov", "oplat",
+                   "rasxod", "dohod", "expense", "income", "hisob", "xarid", "pul "]),
+    "learning":  ("AI Learning",  ["learning", "ўрганиш", "organish", "таълим", "обучение"],
+                  ["organ", "trend", "tendens", "izuch", "uchit", "learn", "research", "tadqiqot", "issledov", "tahlil", "analiz", "analys", "organish"]),
+}
+ROUTE_ORDER = ["creator", "sales", "marketing", "curator", "finance", "learning"]
+
+_TR = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k",
+       "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "x", "ц": "ts",
+       "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "", "ы": "i", "ь": "", "э": "e", "ю": "yu", "я": "ya", "ў": "o", "қ": "q", "ғ": "g",
+       "ҳ": "h", "ҷ": "j", "ӣ": "i", "ӯ": "u", "ҳ": "h", "ң": "n"}
+
+
+def norm(text):
+    """кирилл/лотин/рус/тожик матнни ягона лотин шаклга келтиради (калит сўзлар учун)."""
+    t = "".join(_TR.get(ch, ch) for ch in (text or "").lower())
+    for q in ("'", "ʻ", "ʼ", "’", "`", "‘"):
+        t = t.replace(q, "")
+    return t
+
+
+# тасдиқ талаб қиладиган ҳаракатлар: жойлаш, мижозга ёзиш, пул сарфлаш (илдизлар, норм. шаклда)
+APPROVAL = {
+    "post": ["joyla", "postqil", "post qil", "opublik", "publish", "post this", "elon qil", "yuklab qo", "otpravit post", "razmest", "vylozh", "nashr"],
+    "customer": ["mijozga yoz", "mijozlarga yoz", "mijozga yubor", "klientu", "klientam", "otprav", "send to client", "send message to", "xabar yubor", "dm yubor", "dm ga yoz", "yozib yubor"],
+    "money": ["reklama byudjet", "reklamaga", "tolov qil", "tolab ber", "oplat", "potrat", "spend", "pay for", "sotib ol", "kupi", "buy ", "xarid qil", "pul sarfla", "pul tashla", "boost", "targetga"],
+}
+
+
+def needs_approval(text):
+    n = norm(text)
+    for kind, words in APPROVAL.items():
+        if any(w in n for w in words):
+            return kind
+    return None
+
+
+# ====================================================================== AI Creator (ҳақиқий бажарувчи)
+OUT_DIR = os.path.join(ROOT, "real", "content", "out")
+INBOX = os.path.join(STATE_DIR, "inbox")
+INSTAGRAM_STATUS_FILE = os.path.join(STATE_DIR, "instagram_status.json")
+
+
+def probe_video(path):
+    """ffprobe орқали видеони текширади: ўлчам, давомийлик, кодек, овоз, 9:16."""
+    import subprocess
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate:format=duration,size",
+                        "-of", "json", path], capture_output=True, text=True, encoding="utf-8")
+    info = json.loads(r.stdout or "{}")
+    v = next((x for x in info.get("streams", []) if x.get("codec_type") == "video"), None)
+    a = next((x for x in info.get("streams", []) if x.get("codec_type") == "audio"), None)
+    if not v:
+        return {"ok": False, "error": "видео оқими топилмади"}
+    dur = float(info.get("format", {}).get("duration") or 0)
+    w, h = int(v.get("width", 0)), int(v.get("height", 0))
+    return {"ok": True, "w": w, "h": h, "dur": dur, "codec": v.get("codec_name"), "audio": bool(a), "mb": int(info.get("format", {}).get("size", 0)) / 1048576,
+            "vertical_9x16": abs(w / h - 9 / 16) < 0.02 if h else False}
+
+
+def instagram_ready():
+    """Instagram'га ҳақиқий жойлаш уланганми? Ҳозирча йўқ: файл орқали аниқланади (текширув натижаси)."""
+    try:
+        st = json.load(open(INSTAGRAM_STATUS_FILE, encoding="utf-8"))
+        return bool(st.get("can_publish")), st
+    except Exception:
+        return False, {"can_publish": False, "note": "уланиш текширилмаган"}
+
+
+def creator_copy(topic_hint, probe=None, timeout=180):
+    """AI Creator: ҳук, изоҳ ва ҳештегни ўзи ёзади (Claude Code обунаси орқали; асбобсиз, тармоққа чиқмайди, пулсиз).
+    Қоидалар: ўзбекча кирилл, 'сиз', дўстона; даромад/натижа ваъда қилинмайди; ҳақиқатга зид даъво йўқ."""
+    import subprocess
+    from .llm import find_claude
+    claude = find_claude()
+    if not claude:
+        return {"ok": False, "error": "Claude CLI топилмади"}
+    system = ("Сен " + brand.COMPANY + " (" + brand.DESCRIPTION + ")" " учун Instagram Reels матнини ёзадиган AI Creator'сан. "
+              "Фақат ўзбек тилида (кирилл), 'сиз' деб мурожаат қил, дўстона ва содда услуб. "
+              "ҚАТЪИЙ ҚОИДАЛАР: даромад, пул ёки натижани ваъда қилма; ёлғон ёки текширилмаган даъво ёзма; нарх ёзма; мижозга шахсий хабар ёзма; "
+              "видео мазмунини ўзинг тўқима: фақат берилган мавзудан фойдалан, мавзу бўлмаса, умумий бренд матни ёз. "
+              "Жавобни ФАҚАТ JSON қилиб бер: {\"hook\": \"биринчи 2 сония учун 5-9 сўзли кучли ҳук\", "
+              "\"caption\": \"ҳук билан бошланадиган 2-4 қатор изоҳ, охирида табиий CTA\", \"hashtags\": [\"5-8 та ҳештег, # билан\"]}")
+    user = "Мавзу/изоҳ: %s\nВидео: %s" % (topic_hint or "(мавзу берилмаган: умумий AI ва бизнес бренд матни)",
+                                         ("%.0f сония, вертикал" % probe["dur"]) if probe and probe.get("ok") else "маълумот йўқ")
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")}
+    try:
+        r = subprocess.run([claude, "-p", "--output-format", "json", "--model", "sonnet", "--system-prompt", system, "--tools", "",
+                            "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", ""],
+                           input=user, capture_output=True, text=True, encoding="utf-8", timeout=timeout, env=env, cwd=STATE_DIR)
+        data = json.loads(r.stdout)
+        txt = data.get("result", "")
+        m = re.search(r"\{.*\}", txt, re.S)
+        j = json.loads(m.group(0))
+        tags = [t if t.startswith("#") else "#" + t for t in j.get("hashtags", [])][:8]
+        return {"ok": True, "hook": j["hook"].strip(), "caption": j["caption"].strip(), "hashtags": tags}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:150]}
+
+
+# ====================================================================== AI Creator: видеони тўлиқ ўзи яратади
+REMOTION_DIR = os.path.join(ROOT, "creator", "remotion")
+AUTO_DIR = os.path.join(STATE_DIR, "auto")
+
+
+def _claude_json(system, user, timeout=240):
+    import subprocess
+    from .llm import find_claude
+    claude = find_claude()
+    if not claude:
+        raise TelegramError("Claude CLI топилмади")
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")}
+    os.makedirs(STATE_DIR, exist_ok=True)
+    r = subprocess.run([claude, "-p", "--output-format", "json", "--model", "sonnet", "--system-prompt", system, "--tools", "",
+                        "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", ""],
+                       input=user, capture_output=True, text=True, encoding="utf-8", timeout=timeout, env=env, cwd=STATE_DIR)
+    data = json.loads(r.stdout)
+    m = re.search(r"\{.*\}", data.get("result", ""), re.S)
+    return json.loads(m.group(0))
+
+
+def plan_video(topic, feedback=None, prev=None):
+    """AI Creator ссенарийси: ҳук + 3 фикр + CTA + изоҳ + ҳештег (Claude обунаси, пулсиз)."""
+    system = ("Сен " + brand.COMPANY + " (" + brand.DESCRIPTION + ")" " учун 15 сонияли Instagram Reels сценарийсини ёзадиган AI Creator'сан. "
+              "Фақат ўзбек тили (кирилл), 'сиз' деб мурожаат, дўстона ва содда. "
+              "ҚОИДАЛАР: даромад, пул, аниқ натижа ёки нарх ВАЪДА ҚИЛМА; ёлғон ёки текширилмаган даъво ёзма; мижозга шахсий хабар ёзма. "
+              "Матнлар жуда қисқа бўлсин (экранда ўқилади). "
+              "Жавобни ФАҚАТ JSON қилиб бер: {\"hook\": \"4-8 сўзли кучли ҳук (савол ёки қизиқтирувчи гап)\", "
+              "\"points\": [{\"title\": \"1-2 сўз\", \"text\": \"3-7 сўзли фойдали фикр\"}, ...айнан 3 та...], "
+              "\"cta\": \"3-6 сўзли табиий чақириқ (сотувсиз)\", "
+              "\"caption\": \"ҳук билан бошланадиган 2-4 қатор Instagram изоҳи\", \"hashtags\": [\"5-8 та # билан\"]}")
+    user = "Мавзу: %s\n" % (topic or "AI ва кундалик ҳаёт")
+    if prev:
+        user += "Олдинги вариант: %s\nЭга фикри (шунга кўра ТУЗАТ): %s\n" % (json.dumps({k: prev[k] for k in ("hook", "points", "cta")}, ensure_ascii=False), feedback)
+    j = _claude_json(system, user)
+    pts = [{"title": str(x.get("title", ""))[:30], "text": str(x.get("text", ""))[:90]} for x in j.get("points", [])][:3]
+    if len(pts) < 3 or not j.get("hook"):
+        raise TelegramError("сценарий тўлиқ эмас")
+    tags = [t if t.startswith("#") else "#" + t for t in j.get("hashtags", [])][:8]
+    return {"hook": j["hook"].strip()[:90], "points": pts, "cta": str(j.get("cta", "Ўрганишни бошланг")).strip()[:60],
+            "caption": str(j.get("caption", "")).strip()[:900], "hashtags": tags}
+
+
+def render_video(plan, out_path):
+    """Remotion (локал, пулсиз) + FFmpeg товуш қатлами (синтез мусиқа ва 'whoosh'). Овоз ёзуви ЙЎҚ (пуллик хизмат ишлатилмайди)."""
+    import subprocess, shutil, tempfile
+    os.makedirs(AUTO_DIR, exist_ok=True)
+    props = os.path.join(AUTO_DIR, "props.json")
+    json.dump({"hook": plan["hook"], "points": plan["points"], "cta": plan["cta"], "brand": brand.COMPANY}, open(props, "w", encoding="utf-8"), ensure_ascii=False)
+    silent = os.path.join(AUTO_DIR, "silent.mp4")
+    npx = shutil.which("npx") or shutil.which("npx.cmd")
+    r = subprocess.run([npx, "remotion", "render", "src/index.ts", "AutoReel", silent, "--props=" + props, "--concurrency=2"],
+                       cwd=REMOTION_DIR, capture_output=True, text=True, encoding="utf-8", timeout=900)
+    if r.returncode != 0 or not os.path.exists(silent):
+        raise TelegramError("Remotion хатоси: " + (r.stderr or r.stdout)[-200:])
+    cuts = [3.55, 6.45, 9.35, 12.15]
+    gate = "+".join("between(t,%.2f,%.2f)" % (c, c + 0.4) for c in cuts)
+    fc = ("[1:a][2:a][3:a]amix=inputs=3:normalize=0,volume=0.45,tremolo=f=0.35:d=0.35[pad];"
+          "[4:a]highpass=f=1800,volume='0.16*(%s)':eval=frame[wh];"
+          "[pad][wh]amix=inputs=2:normalize=0,afade=t=in:d=0.8,afade=t=out:st=13.6:d=1.4[a]" % gate)
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", silent,
+           "-f", "lavfi", "-t", "15", "-i", "sine=f=196", "-f", "lavfi", "-t", "15", "-i", "sine=f=247",
+           "-f", "lavfi", "-t", "15", "-i", "sine=f=294", "-f", "lavfi", "-t", "15", "-i", "anoisesrc=c=pink:a=0.5",
+           "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", out_path]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    if r.returncode != 0:
+        raise TelegramError("FFmpeg хатоси: " + r.stderr[-200:])
+    return out_path
+
+
+def library():
+    items = []
+    if os.path.isdir(OUT_DIR):
+        for fn in sorted(os.listdir(OUT_DIR)):
+            if fn.lower().endswith(".mp4"):
+                items.append(fn)
+    return items
+
+
+def _now():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+class MoonBot:
+    def __init__(self, tg=None):
+        os.makedirs(STATE_DIR, exist_ok=True)
+        self.tg = tg or Telegram()
+        if not self.tg.group_id or not self.tg.owner_id:
+            raise TelegramError("TELEGRAM_GROUP_ID ва TELEGRAM_OWNER_USER_ID .env да бўлиши шарт")
+        self.group = int(self.tg.group_id)
+        self.owner = int(self.tg.owner_id)
+        self.sp = os.path.join(STATE_DIR, "state.json")
+        self.state = {"offset": 0, "topics": {}}
+        if os.path.exists(self.sp):
+            self.state = json.load(open(self.sp, encoding="utf-8"))
+        self.rejected = 0
+
+    # ---------------------------------------------------------------- сақлаш
+    def save(self):
+        tmp = self.sp + ".tmp"
+        json.dump(self.state, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, self.sp)
+
+    def reload_keys(self, *ks):
+        try:
+            d = json.load(open(self.sp, encoding="utf-8"))
+        except Exception:
+            return
+        for k in ks:
+            if k in d:
+                self.state[k] = d[k]
+
+    def save_keys(self, *ks):
+        """Бошқа жараён (CLI) ва бот бир-бирининг offset'ини бузмаслиги учун: фақат кўрсатилган калитлар ёзилади."""
+        try:
+            d = json.load(open(self.sp, encoding="utf-8"))
+        except Exception:
+            d = dict(self.state)
+        for k in ks:
+            d[k] = self.state.get(k)
+        tmp = self.sp + ".tmp%d" % os.getpid()
+        json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, self.sp)
+
+    def log(self, kind, **kw):
+        kw.update(ts=_now(), kind=kind)
+        with open(os.path.join(STATE_DIR, "log.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(kw, ensure_ascii=False) + "\n")
+
+    # ---------------------------------------------------------------- юбориш (ФАҚАТ шу гуруҳга)
+    def send(self, text, thread=None, buttons=None):
+        p = {"chat_id": self.group, "text": text[:3900], "disable_web_page_preview": True}
+        if thread:
+            p["message_thread_id"] = int(thread)
+        if buttons:
+            p["reply_markup"] = {"inline_keyboard": buttons}
+        return self.tg.call("sendMessage", p)
+
+    def topic_of_agent(self, agent):
+        for tid, t in self.state["topics"].items():
+            if t.get("agent") == agent:
+                return int(tid)
+        return None
+
+    def report(self, agent, text):
+        """Агент ҳисоботи: ўз топигига; топик боғланмаган бўлса — умумий (CEO) топикка/асосий чатга."""
+        tid = self.topic_of_agent(agent) or self.topic_of_agent("ceo")
+        return self.send(text, tid)
+
+    # ---------------------------------------------------------------- топикларни аниқлаш
+    @staticmethod
+    def guess_agent(name):
+        low = (name or "").lower()
+        for key in ["ready", "creator", "marketing", "sales", "curator", "finance", "learning", "ceo"]:
+            if any(w in low or w in norm(low) for w in AGENTS[key][1]):
+                return key
+        return None
+
+    def learn_topic(self, m):
+        tid = m.get("message_thread_id")
+        if not tid:
+            return
+        name = ((m.get("reply_to_message") or {}).get("forum_topic_created") or {}).get("name") \
+            or (m.get("forum_topic_created") or {}).get("name") or (m.get("forum_topic_edited") or {}).get("name")
+        t = self.state["topics"].setdefault(str(tid), {"name": None, "agent": None})
+        if name and t["name"] != name:
+            t["name"] = name
+        if t["name"] and not t["agent"]:
+            t["agent"] = self.guess_agent(t["name"])
+        self.save()
+
+    # ---------------------------------------------------------------- вазифани тақсимлаш (AI CEO)
+    def route(self, text):
+        n = norm(text)
+        for key in ROUTE_ORDER:
+            if any(w in n for w in AGENTS[key][2]):
+                return key
+        return "ceo"
+
+    def new_task(self, text, thread):
+        agent = self.route(text)
+        need = needs_approval(text)
+        path = os.path.join(STATE_DIR, "tasks.jsonl")
+        n = sum(1 for _ in open(path, encoding="utf-8")) + 1 if os.path.exists(path) else 1
+        task = {"id": "TG-%03d" % n, "ts": _now(), "text": text, "agent": agent, "from_topic": thread,
+                "status": "awaiting_approval" if need else "routed", "approval_kind": need, "executed": False}
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(task, ensure_ascii=False) + "\n")
+        self.log("task", id=task["id"], agent=agent, approval=need)
+        name = AGENTS[agent][0]
+        lv = self.state.get("last_video")
+        if need == "post" and lv and time.time() - lv["ts"] < 1800 and "video" in norm(text):
+            task["file"] = lv["path"]
+            task["video_task"] = lv.get("task")
+            self.send("🔗 %s: «шу видео» = %s (охирги юборилган видео). AI CEO → AI Creator." % (task["id"], lv.get("task")), thread)
+            return self.report_creator(task, lv["probe"], text, thread) or task
+        if not need and agent == "creator" and self.wants_video(text):
+            self.send("📥 %s қабул қилинди. AI CEO → AI Creator: видео яратиш." % task["id"], thread)
+            self.make_video_async(task["id"], text, thread)
+            return task
+        if need:
+            what = {"post": "ижтимоий тармоққа жойлаш", "customer": "мижозга хабар юбориш", "money": "пул сарфлаш"}[need]
+            self.send("⛔ %s: «%s» — бу %s билан боғлиқ.\nТасдиқингизсиз ҳеч нарса қилинмайди. Тақсимланиши: %s." % (task["id"], text[:200], what, name),
+                      thread, [[{"text": "✅ Тасдиқлайман", "callback_data": "ok:" + task["id"]},
+                                {"text": "❌ Рад этаман", "callback_data": "no:" + task["id"]}]])
+            return task
+        self.send("📥 %s қабул қилинди.\nAI CEO тақсимлади → %s.\nҲолат: режалаштирилди. Ҳеч нарса жойланмайди ва ҳеч кимга юборилмайди." % (task["id"], name), thread)
+        dest = self.topic_of_agent(agent)
+        if dest and dest != thread:
+            self.send("🆕 %s: янги вазифа\n«%s»\nМанба: AI CEO. Бажариш бошланмаган (тақсимлаш босқичи)." % (task["id"], text[:300]), dest)
+        ready = self.topic_of_agent("ready")
+        if ready:
+            self.send("📋 %s — якуний ҳолат: %s га тақсимланди, бажарилиши кутилмоқда. Тайёр натижа шу топикда кўрсатилади." % (task["id"], name), ready)
+        return task
+
+    # ---------------------------------------------------------------- хабарни қайта ишлаш
+    def handle(self, u):
+        cb = u.get("callback_query")
+        if cb:
+            return self.handle_callback(cb)
+        m = u.get("message") or u.get("edited_message")
+        if not m:
+            return
+        chat, frm = m.get("chat", {}), m.get("from", {})
+        if chat.get("id") != self.group or frm.get("id") != self.owner:
+            self.rejected += 1
+            self.log("rejected", chat=chat.get("id"), user=frm.get("id"))
+            return
+        self.learn_topic(m)
+        thread = m.get("message_thread_id")
+        if m.get("video") or m.get("animation") or (m.get("document") or {}).get("mime_type", "").startswith("video"):
+            return self.handle_video(m, thread)
+        text = (m.get("text") or "").strip()
+        if not text:
+            if m.get("voice") or m.get("audio"):
+                self.log("voice_received")
+                from . import voice_in
+                v = m.get("voice") or m.get("audio")
+                text = None
+                if voice_in.available() and (v.get("file_size") or 0) < 20 * 1048576:
+                    try:
+                        text = voice_in.transcribe(self.download(v["file_id"], "voice.ogg"))
+                    except Exception:
+                        text = None
+                if not text:
+                    self.send("🎙 Овозли хабар қабул қилинди, лекин матнга айлантириб бўлмади (локал faster-whisper ўрнатилмаган ёки овоз тушунарсиз). Матн кўринишида ёзинг.", thread)
+                    return
+                self.send("🎙 Овоздан матн: «%s»" % text[:300], thread)
+            else:
+                return
+        text = re.sub(r"@\w*bot\b", "", text).strip()
+        cmd = text.split()[0].lower() if text.startswith("/") else None
+        if cmd in ("/start", "/yordam", "/help"):
+            return self.send("Moonlight AI бошқарув боти.\nВазифани Direktor топигига оддий тилда ёзинг (ўзбекча кирилл/лотин, русча, тожикча, инглизча): AI CEO уни тегишли агентга беради.\n"
+                             "Хизмат буйруқлари: /holat, /topiklar, /bog <агент>", thread)
+        if cmd == "/holat":
+            return self.status(thread)
+        if cmd == "/topiklar":
+            return self.list_topics(thread)
+        if cmd == "/bog":
+            return self.bind(text, thread)
+        if cmd == "/videolar":
+            return self.list_library(thread)
+        if cmd == "/korsat":
+            return self.show_library_item(text, thread)
+        if cmd == "/test":
+            return self.new_task("ТЕСТ: синов вазифаси", thread)
+        if cmd:
+            return self.send("Номаълум буйруқ. Вазифани оддий тилда ёзинг.", thread)
+        self.reload_keys("pending_feedback", "videos")
+        pf = self.state.get("pending_feedback")
+        if pf and not text.startswith("/"):
+            self.state["pending_feedback"] = None
+            self.save_keys("pending_feedback")
+            self.send("📝 Фикрингиз қабул қилинди, AI Creator қайта ишлаяпти: «%s»" % text[:200], thread)
+            return self.make_video_async(pf["task"], None, thread, feedback=text)
+        t = self.state["topics"].get(str(thread or 0), {})
+        if t.get("agent") != "ceo":
+            return self.send("Вазифаларни Direktor топигига ёзинг: уни AI CEO қабул қилади.", thread)
+        self.new_task(text, thread)
+
+
+    # ---------------------------------------------------------------- AI Creator: видео қабул қилиш
+    def download(self, file_id, name):
+        """Сиз юборган файлни Telegram'дан иш папкасига олади (Bot API: 20 МБ гача)."""
+        import urllib.request
+        os.makedirs(INBOX, exist_ok=True)
+        f = self.tg.call("getFile", {"file_id": file_id})
+        dst = os.path.join(INBOX, "%s_%s" % (time.strftime("%H%M%S"), re.sub(r"[^\w.\-]", "_", name)))
+        try:
+            urllib.request.urlretrieve("%s/file/bot%s/%s" % (self.tg.base, self.tg._token, f["file_path"]), dst)
+        except Exception as e:
+            raise TelegramError("download: " + self.tg._redact(e))
+        return dst
+
+    def handle_video(self, m, thread):
+        vid = m.get("video") or m.get("animation")
+        doc = m.get("document") if (m.get("document") or {}).get("mime_type", "").startswith("video") else None
+        v = vid or doc
+        caption = (m.get("caption") or "").strip()
+        t = self.state["topics"].get(str(thread or 0), {})
+        if t.get("agent") != "ceo":
+            return self.send("Видеони Direktor топигига юборинг: уни AI CEO қабул қилиб, AI Creator'га беради.", thread)
+        size_mb = (v.get("file_size") or 0) / 1048576
+        task = self._register(caption or "(видео, изоҳсиз)", "creator", thread, status="routed", extra={"attachment": v.get("file_name") or "video.mp4"})
+        if size_mb > 20:
+            return self.send("⚠️ %s: видео %.0f МБ, Telegram бот орқали 20 МБ гача олинади. Кичикроқ нусха юборинг." % (task["id"], size_mb), thread)
+        self.send("📥 %s: видео қабул қилинди. AI CEO → AI Creator'га узатди, текширув бошланди…" % task["id"], thread)
+        try:
+            path = self.download(v["file_id"], v.get("file_name") or "video.mp4")
+            pr = probe_video(path)
+        except Exception as e:
+            self.log("error", err=str(e)[:200])
+            return self.send("❌ %s: видеони олишда хато: %s" % (task["id"], str(e)[:150]), thread)
+        task["file"] = path
+        self.state["last_video"] = {"path": path, "ts": time.time(), "probe": pr, "task": task["id"]}
+        self.save()
+        self.report_creator(task, pr, caption, thread)
+
+    def report_creator(self, task, pr, caption, thread):
+        if not pr.get("ok"):
+            return self.send("❌ AI Creator: %s: видео очилмади (%s)." % (task["id"], pr.get("error")), thread)
+        warns = []
+        if not pr["vertical_9x16"]:
+            warns.append("9:16 эмас (%dx%d) — Reels/Stories учун мос эмас" % (pr["w"], pr["h"]))
+        if not pr["audio"]:
+            warns.append("овоз йўқ")
+        if pr["dur"] > 90:
+            warns.append("90 сониядан узун")
+        body = "🎬 AI Creator ҳисоботи — %s\nФайл: %dx%d, %.1f с, %.1f МБ, %s, овоз: %s\nТекширув: %s" % (
+            task["id"], pr["w"], pr["h"], pr["dur"], pr["mb"], pr["codec"], "бор" if pr["audio"] else "йўқ",
+            "ҲАММАСИ ЯХШИ" if not warns else "; ".join(warns))
+        copy = creator_copy(re.sub(r"(?i)instagram\w*|жойла\w*", "", caption).strip(" .,!"), pr)
+        task["copy"] = copy
+        if copy.get("ok"):
+            body += "\n\n✍️ AI Creator тайёрлади:\nҲУК: %s\n\nИЗОҲ:\n%s\n\n%s" % (copy["hook"], copy["caption"], " ".join(copy["hashtags"]))
+        else:
+            body += "\n\n✍️ Матн ёзилмади: %s" % copy.get("error")
+        ready = self.topic_of_agent("ready")
+        want_post = needs_approval(caption) == "post" or "instagram" in norm(caption)
+        if want_post:
+            ok, st = instagram_ready()
+            body += "\n\nСўров: Instagram'га жойлаш.\nInstagram'га жойлаш уланиши: %s." % ("ТАЙЁР" if ok else "УЛАНМАГАН (ҳозир жойлаб бўлмайди)")
+            body += "\nТасдиқсиз ҳеч нарса жойланмайди."
+            btn = [[{"text": "✅ Жойлашга тасдиқ", "callback_data": "ok:" + task["id"]}, {"text": "❌ Рад этаман", "callback_data": "no:" + task["id"]}]]
+        else:
+            btn = None
+        if ready:
+            self.send(body, ready, btn)
+        self.send("✅ %s: AI Creator текширди. Ҳисобот «Tayyor ishlar» топигига юборилди." % task["id"], thread)
+        task["status"] = "creator_checked"
+        self.log("creator_report", id=task["id"], ok=not warns, want_post=want_post)
+
+    def _register(self, text, agent, thread, status="routed", extra=None):
+        path = os.path.join(STATE_DIR, "tasks.jsonl")
+        n = sum(1 for _ in open(path, encoding="utf-8")) + 1 if os.path.exists(path) else 1
+        task = {"id": "TG-%03d" % n, "ts": _now(), "text": text, "agent": agent, "from_topic": thread, "status": status, "executed": False}
+        task.update(extra or {})
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(task, ensure_ascii=False) + "\n")
+        self.log("task", id=task["id"], agent=agent)
+        return task
+
+    def list_library(self, thread):
+        items = library()
+        self.send("🎞 AI Creator кутубхонаси (real/content/out):\n" + ("\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(items)) if items else "бўш")
+                  + "\n\nКўрсатиш: /korsat <рақам> (Tayyor ishlar топигига фақат кўриш учун юборилади)", thread)
+
+    def show_library_item(self, text, thread):
+        parts = text.split()
+        items = library()
+        try:
+            fn = items[int(parts[1]) - 1]
+        except Exception:
+            return self.send("Рақамни кўрсатинг: /korsat 1 (рўйхат: /videolar)", thread)
+        path = os.path.join(OUT_DIR, fn)
+        pr = probe_video(path)
+        if pr.get("mb", 0) > 48:
+            return self.send("%s: %.0f МБ — Telegram чегарасидан катта." % (fn, pr["mb"]), thread)
+        task = self._register("Кутубхонадан кўрсатиш: " + fn, "creator", thread, status="shown")
+        self.show_media("creator", path, "🎬 %s (%s)\nФақат кўриш учун. Тасдиқсиз ҳеч нарса жойланмайди." % (fn, task["id"]))
+        self.send("%s: «%s» Tayyor ishlar топигига кўрсатиш учун юборилди." % (task["id"], fn), thread)
+
+
+    # ---------------------------------------------------------------- AI Creator: видео яратиш иши
+    WANT_VIDEO_VERBS = ["yarat", "tayyorla", "qil", "ishla", "tuz", "sdela", "sozda", "make", "create", "generate", "chiqar"]
+
+    def wants_video(self, text):
+        n = norm(text)
+        return any(k in n for k in ("video", "reel", "ril")) and any(v in n for v in self.WANT_VIDEO_VERBS)
+
+    def make_video_async(self, task_id, topic, thread, feedback=None):
+        import threading
+        threading.Thread(target=self._video_job, args=(task_id, topic, thread, feedback), daemon=True).start()
+
+    def _video_job(self, task_id, topic, thread, feedback=None):
+        import threading
+        if not hasattr(self, "_vlock"):
+            self._vlock = threading.Lock()
+        if not self._vlock.acquire(blocking=False):
+            return self.send("⏳ AI Creator ҳозир бошқа видео устида ишлаяпти. Тугагач, қайта ёзинг.", thread)
+        try:
+            self.reload_keys("videos")
+            vids = self.state.setdefault("videos", {})
+            rec = vids.get(task_id, {"topic": topic, "version": 0, "plan": None})
+            prev = rec.get("plan") if feedback else None
+            ver = rec["version"] + 1
+            self.send("🎬 %s: AI Creator видео яратмоқда (v%d). Сценарий → анимация → товуш. Тахминан 2-4 дақиқа…" % (task_id, ver), thread)
+            plan = plan_video(rec["topic"] if feedback else topic, feedback, prev)
+            os.makedirs(OUT_DIR, exist_ok=True)
+            out = os.path.join(OUT_DIR, "auto_%s_v%d.mp4" % (task_id, ver))
+            render_video(plan, out)
+            pr = probe_video(out)
+            rec.update(topic=rec["topic"] if feedback else topic, version=ver, plan=plan, path=out, probe=pr)
+            vids[task_id] = rec
+            self.save_keys('videos', 'pending_feedback')
+            cap = "🎬 %s · v%d\nҲУК: %s\n(%dx%d, %.0f с, овоз: мусиқа ва эффектлар)\nТасдиқсиз жойланмайди." % (task_id, ver, plan["hook"], pr["w"], pr["h"], pr["dur"])
+            btn = [[{"text": "✅ Маъқул", "callback_data": "vok:%s:%d" % (task_id, ver)}],
+                   [{"text": "🔄 Қайта ишла", "callback_data": "vrw:%s:%d" % (task_id, ver)}],
+                   [{"text": "❌ Рад этаман", "callback_data": "vno:%s:%d" % (task_id, ver)}]]
+            rec["status"] = "ready"
+            self.save_keys("videos", "pending_feedback")
+            # Тайёр видео Telegram'га ЭМАС, платформанинг «Тайёр ишлар» бўлимига келади. Telegram'га фақат қисқа матн.
+            self.send("✅ %s v%d тайёр: «%s». Видео платформанинг «Тайёр ишлар» бўлимида (http://127.0.0.1:8778). Тасдиқламагунингизча жойланмайди." % (task_id, ver, plan["hook"]), thread)
+            self.log("video_made", id=task_id, version=ver)
+        except Exception as e:
+            self.log("error", err=self.tg._redact(e)[:200])
+            self.send("❌ %s: видео яратишда хато: %s" % (task_id, str(e)[:160]), thread)
+        finally:
+            self._vlock.release()
+
+    def video_callback(self, cb, data):
+        kind, tid, ver = (data.split(":") + ["", ""])[:3]
+        thread = (cb.get("message") or {}).get("message_thread_id")
+        self.reload_keys("videos", "pending_feedback")
+        vids = self.state.get("videos", {})
+        rec = vids.get(tid)
+        if not rec or str(rec["version"]) != ver:
+            return self.send("Бу тугма эски версияга тегишли (v%s). Янги видеодаги тугмани ишлатинг." % ver, thread)
+        with open(os.path.join(STATE_DIR, "decisions.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": _now(), "decision": data}, ensure_ascii=False) + "\n")
+        if kind == "vok":
+            rec["status"] = "approved_for_instagram"
+            self.save_keys('videos', 'pending_feedback')
+            with open(os.path.join(STATE_DIR, "approved_queue.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": _now(), "task": tid, "version": rec["version"], "path": rec["path"], "caption": rec["plan"]["caption"],
+                                    "hashtags": rec["plan"]["hashtags"], "posted": False}, ensure_ascii=False) + "\n")
+            self.send("✅ %s v%s маъқул деб қайд этилди (Instagram'га жойлаш тасдиғи). Жойлаш навбатга қўйилди; Instagram уланиши ҳозир ботда йўқ, шунинг учун ҲАЛИ ЖОЙЛАНМАДИ." % (tid, ver), thread)
+        elif kind == "vrw":
+            self.state["pending_feedback"] = {"task": tid, "version": rec["version"], "thread": thread}
+            self.save_keys('videos', 'pending_feedback')
+            self.send("🔄 Нимани ўзгартирай? Оддий тилда ёзинг (масалан: «ҳукни қисқароқ қил», «иккинчи фикрни бизнесга боғла»). Шу хабарингиз бўйича янги версия тайёрлайман.", thread)
+        elif kind == "vno":
+            rec["status"] = "rejected"
+            self.save_keys('videos', 'pending_feedback')
+            self.send("❌ %s v%s рад этилди. Жойланмайди." % (tid, ver), thread)
+
+    def status(self, thread):
+        path = os.path.join(STATE_DIR, "tasks.jsonl")
+        n = sum(1 for _ in open(path, encoding="utf-8")) if os.path.exists(path) else 0
+        bound = sum(1 for t in self.state["topics"].values() if t.get("agent"))
+        self.send("✅ Moonlight AI бот ишлаяпти.\nВазифалар: %d | Топиклар: %d (боғланган: %d)\nЖойлаш: ЎЧИРИЛГАН (тасдиқсиз ҳеч нарса чиқмайди)" % (n, len(self.state["topics"]), bound), thread)
+
+    def list_topics(self, thread):
+        rows = ["#%s — %s → %s" % (tid, t.get("name") or "номи номаълум", AGENTS[t["agent"]][0] if t.get("agent") else "боғланмаган")
+                for tid, t in self.state["topics"].items()]
+        self.send("Топиклар:\n" + ("\n".join(rows) if rows else "ҳали аниқланмаган: ҳар топикка бирор хабар ёзинг."), thread)
+
+    def bind(self, text, thread):
+        parts = text.split()
+        if not thread or len(parts) < 2 or parts[1].lower() not in AGENTS:
+            return self.send("Топик ичида ёзинг: /bog ceo|creator|marketing|sales|curator|finance|learning", thread)
+        t = self.state["topics"].setdefault(str(thread), {"name": None, "agent": None})
+        t["agent"] = parts[1].lower()
+        self.save()
+        self.send("Топик #%s → %s боғланди." % (thread, AGENTS[t["agent"]][0]), thread)
+
+    def handle_callback(self, cb):
+        if cb.get("from", {}).get("id") != self.owner:
+            return
+        data = cb.get("data", "")
+        if data[:4] in ("vok:", "vrw:", "vno:"):
+            self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қабул қилинди"})
+            return self.video_callback(cb, data)
+        self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қарор ёзилди"})
+        self.log("decision", data=data)
+        msg = cb.get("message") or {}
+        with open(os.path.join(STATE_DIR, "decisions.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": _now(), "decision": data}, ensure_ascii=False) + "\n")
+        if data.startswith("ok:"):
+            ok, st = instagram_ready()
+            if not ok:
+                return self.send("Қарор қайд этилди: тасдиқландингиз. Лекин Instagram'га жойлаш уланиши ҳали йўқ, шунинг учун ҲЕЧ НАРСА ЖОЙЛАНМАДИ. Уланиш алоҳида текширилиб, сиздан рухсат сўралади.", msg.get("message_thread_id"))
+        self.send("Қарор қайд этилди: %s. Бу босқичда ҳеч нарса жойланмайди ва юборилмайди: бажариш агентлар уланганда ва яна сизнинг тасдиғингиз билан бўлади." % ("тасдиқланди" if data.startswith("ok:") else "рад этилди"), msg.get("message_thread_id"))
+
+    # ---------------------------------------------------------------- видео/карусель кўрсатиш
+    def show_media(self, agent, path, caption, kind="video", buttons=None, thread_id=None):
+        """Тайёр файлни фақат гуруҳдаги Creator топигига КЎРСАТИШ учун юборади. Жойламайди."""
+        tid = thread_id or self.topic_of_agent("ready") or self.topic_of_agent(agent)
+        import mimetypes, uuid, urllib.request
+        boundary = uuid.uuid4().hex
+        field = {"video": "video", "photo": "photo", "document": "document"}[kind]
+        parts = []
+        def add(n, v):
+            parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (boundary, n, v)).encode("utf-8"))
+        add("chat_id", self.group)
+        if tid:
+            add("message_thread_id", tid)
+        add("caption", caption[:1000])
+        if buttons:
+            add("reply_markup", json.dumps({"inline_keyboard": buttons}))
+        fn = os.path.basename(path)
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\nContent-Type: %s\r\n\r\n" % (boundary, field, fn, mimetypes.guess_type(fn)[0] or "application/octet-stream")).encode("utf-8"))
+        parts.append(open(path, "rb").read())
+        parts.append(("\r\n--%s--\r\n" % boundary).encode())
+        req = urllib.request.Request("https://api.telegram.org/bot%s/send%s" % (self.tg._token, field.capitalize()),
+                                     data=b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=180).read().decode("utf-8"))
+        except Exception as e:
+            raise TelegramError("send%s: %s" % (field, self.tg._redact(e)))
+
+    # ---------------------------------------------------------------- ишга тушириш
+    def acquire_lock(self):
+        if os.path.exists(LOCK):
+            try:
+                pid = int(open(LOCK).read().strip())
+                os.kill(pid, 0)
+                raise TelegramError("Бот аллақачон ишлаяпти (жараён %d)" % pid)
+            except (ValueError, OSError):
+                pass
+        open(LOCK, "w").write(str(os.getpid()))
+
+    def run(self):
+        self.acquire_lock()
+        try:
+            self.log("start")
+            while True:
+                try:
+                    ups = self.tg.call("getUpdates", {"offset": self.state["offset"], "timeout": 25,
+                                                      "allowed_updates": ["message", "edited_message", "callback_query"]}, timeout=40)
+                except TelegramError as e:
+                    self.log("error", err=str(e)[:200])
+                    time.sleep(5)
+                    continue
+                for u in ups:
+                    try:
+                        self.handle(u)
+                    except Exception as e:  # битта хато ботни тўхтатмасин
+                        self.log("error", err=self.tg._redact(e)[:200])
+                    self.state["offset"] = u["update_id"] + 1
+                    self.save()
+        finally:
+            if os.path.exists(LOCK):
+                os.remove(LOCK)
+
+
+def main(argv):
+    sys.stdout.reconfigure(encoding="utf-8")
+    cmd = argv[1] if len(argv) > 1 else "selftest"
+    bot = MoonBot()
+    if cmd == "selftest":
+        ch = bot.tg.call("getChat", {"chat_id": bot.group})
+        me = bot.tg.call("getMe")
+        mem = bot.tg.call("getChatMember", {"chat_id": bot.group, "user_id": me["id"]})
+        print("Гуруҳ:", ch.get("title"), "| форум:", ch.get("is_forum"))
+        print("Бот гуруҳда:", mem.get("status"), "| топикларни бошқара олади:", mem.get("can_manage_topics"), "| хабар ёза олади:", mem.get("can_send_messages", True))
+    elif cmd == "report-test":
+        r = bot.send("🧪 ТЕСТ ҳисобот: Moonlight AI бот гуруҳга уланди. Бу синов хабари, ҳеч нарса жойланмаган.")
+        print("юборилди, message_id:", r.get("message_id"))
+    elif cmd == "make-video":
+        topic = argv[2]
+        task = bot._register(topic, "creator", None)
+        bot._video_job(task["id"], topic, bot.topic_of_agent("ceo"))
+    elif cmd == "run":
+        bot.run()
+
+
+if __name__ == "__main__":
+    main(sys.argv)

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Компания · Бошқарув панели (ТЕСТ)</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2433; --mute:#667085; --line:#e4e7ec; --brand:#2f5bea;
+          --ok:#12805c; --warn:#b54708; --bad:#b42318; --info:#175cd3; --gray:#667085; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .test-banner.real { background:#fde4e1; border-color:#b42318; color:#7a1209; }
+  .test-banner { background:#fff4e5; border-bottom:2px solid #f79009; color:#7a4100; padding:8px 20px; font-weight:600; text-align:center; }
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#eef2ff; color:var(--brand); }
+  .pill.busy { background:#fff1c2; color:#8a5a00; }
+  main { max-width:1280px; margin:0 auto; padding:18px 20px 60px; display:grid; grid-template-columns: 1.25fr 1fr; gap:18px; align-items:start; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:18px; }
+  section h2 { font-size:16px; margin:0 0 4px; }
+  section .sub { color:var(--mute); font-size:13px; margin:0 0 12px; }
+  textarea { width:100%; min-height:84px; padding:10px 12px; border:1px solid #cfd4dc; border-radius:8px; font:inherit; resize:vertical; }
+  button { font:inherit; border:1px solid #cfd4dc; background:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; }
+  button:hover:not(:disabled) { background:#f2f4f7; }
+  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+  button.primary:hover:not(:disabled) { background:#2448c0; }
+  button.ok { background:var(--ok); color:#fff; border-color:var(--ok); font-weight:600; }
+  button.bad { background:#fff; color:var(--bad); border-color:#f1a7a1; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .chips button { font-size:12px; padding:3px 10px; color:var(--mute); }
+  .badge { display:inline-block; padding:1px 9px; border-radius:6px; font-size:12px; font-weight:600; }
+  .b-ok{background:#dcf7ea;color:var(--ok)} .b-warn{background:#fff1d6;color:var(--warn)} .b-bad{background:#fde4e1;color:var(--bad)}
+  .b-info{background:#e2edff;color:var(--info)} .b-gray{background:#eceef2;color:var(--gray)}
+  .parent { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:12px; }
+  .parent h3 { font-size:14.5px; margin:0 0 6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:var(--mute); font-weight:600; padding:4px 6px; border-bottom:1px solid var(--line); }
+  td { padding:6px 6px; border-bottom:1px solid #f0f1f4; vertical-align:top; }
+  .mute { color:var(--mute); font-size:12.5px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:12px; }
+  .card.pending { border-color:#f9c97a; background:#fffcf5; }
+  .items { margin:8px 0; max-height:240px; overflow:auto; font-size:13px; }
+  .item { border-left:3px solid var(--line); padding:4px 10px; margin:6px 0; white-space:pre-wrap; background:#fafbfc; }
+  pre.report { white-space:pre-wrap; font:14px/1.55 inherit; background:#fafbfc; border:1px solid var(--line); border-radius:8px; padding:12px; margin:8px 0; }
+  .warn { color:var(--bad); font-weight:600; }
+  select { padding:6px 8px; border-radius:8px; border:1px solid #cfd4dc; font:inherit; max-width:100%; }
+  details > summary { cursor:pointer; color:var(--brand); font-size:13px; }
+  #toast { position:fixed; right:18px; bottom:18px; max-width:420px; padding:10px 14px; border-radius:10px; background:#1d2433; color:#fff; display:none; z-index:9; }
+  #toast.err { background:var(--bad); }
+  .empty { color:var(--mute); font-size:13.5px; padding:6px 0; }
+</style>
+</head>
+<body>
+<div class="test-banner" id="envBanner">ТЕСТ РЕЖИМИ: барча маълумот сохта. Ташқарига ҳеч нарса юборилмайди, реклама чиқмайди, пул сарфланмайди.</div>
+<header>
+  <h1>Moonlight AI · Бошқарув панели</h1>
+  <span class="pill" id="modePill"></span>
+  <span class="pill" id="busyPill">...</span>
+  <span class="mute"><span id="llmLine"></span><span id="budgetLine"></span></span>
+  <span class="mute" id="recNote"></span>
+</header>
+<main>
+  <div style="grid-column:1/-1" id="readyWorks" hidden>
+    <section style="border-color:#2f5bea">
+      <h2>Тайёр ишлар <span class="badge b-info" id="rwCount">0</span></h2>
+      <p class="sub">AI Creator тайёрлаган видеолар шу ерга келади (Telegram'га эмас). Тасдиқламагунингизча ҲЕЧ НАРСА жойланмайди.</p>
+      <div class="row"><button id="rwSync">☁️ Булутдан олиш</button><button id="rwStudio">🌐 Интернетга чиқариш</button><span class="mute" id="rwSyncInfo">GitHub Actions'да тайёрланган видеоларни шу ерга олиб келади</span></div>
+      <div id="rwWork" class="mute"></div>
+      <div id="rwList"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>1. AI CEO'га топшириқ бериш</h2>
+      <p class="sub">Фақат AI CEO билан гаплашасиз. Ички ишларни (Marketing, Sales ва текширув) у ўзи мувофиқлаштиради.</p>
+      <textarea id="taskText" placeholder="Масалан: TEST-Курс А учун 14 кун ичида 10 та ариза йиғиш режаси"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="sendBtn">AI CEO'га юбориш</button>
+        <span class="mute" id="sendInfo"></span>
+      </div>
+      <div class="row chips" style="margin-top:8px">
+        <span class="mute">Намуналар:</span>
+        <button data-t="TEST-Курс А учун 14 кун ичида 10 та ариза йиғиш режаси">Оддий режа</button>
+        <button data-t="TEST-Курс А учун 14 кун ичида 10 та ариза йиғиш режаси, постларда нархи билан">Нархи билан</button>
+        <button data-t="Кўпроқ сотайлик">Ноаниқ топшириқ</button>
+      </div>
+      <div id="jobs" style="margin-top:12px"></div>
+    </section>
+
+    <section>
+      <h2>2. Умумий иш ҳолати</h2>
+      <p class="sub">Ҳар бир топшириқ бўйича қисм вазифалар, масъул агент ва ҳолат. Саҳифа ўзи янгиланади.</p>
+      <div id="parents"></div>
+    </section>
+  </div>
+
+  <div>
+    <section id="readySec" style="display:none">
+      <h2>Маълумот тайёрлиги (REAL)</h2>
+      <p class="sub">Агентлар фақат сиз тасдиқлаган ҳақиқий маълумотга таянади. Файллар: real/data/</p>
+      <div id="ready"></div>
+    </section>
+
+    <section>
+      <h2>3. Тасдиқ кутаётган қарорлар <span class="badge b-warn" id="pendCount">0</span></h2>
+      <p class="sub">Мижозга хабар, пост/реклама чиқариш, пул, нарх ва шахсий маълумот фақат сизнинг тасдиғингиз билан. Тасдиқлансангиз ҳам ҳозир фақат СИМУЛЯЦИЯ қилинади.</p>
+      <div id="approvals"></div>
+    </section>
+
+    <section>
+      <h2>4. AI CEO умумий ҳисоботи</h2>
+      <p class="sub">Битта умумий ҳисобот (барча топшириқлар бўйича). Ҳолат ўзгармаса, LLM қайта чақирилмайди.</p>
+      <div class="row"><button id="repBtn" class="primary">Умумий ҳисоботни олиш</button><span class="mute" id="repInfo"></span></div>
+      <div id="report"></div>
+    </section>
+
+    <section>
+      <h2>Агентлар фаолияти</h2>
+      <div id="llm"></div>
+    </section>
+
+    <section>
+      <h2 id="outTitle">СИМУЛЯЦИЯ чиқиш қутиси</h2>
+      <p class="sub" id="outSub">Тасдиқланган нарсалар шу ерда кўринади. Бу ҳақиқий юбориш ёки эълон ЭМАС.</p>
+      <div id="outbox"></div>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const CSRF = "__CSRF__", MODE = "__MODE__", ENV = "__ENV__";
+const ST = {Done:["Тайёр","ok"], Awaiting_Approval:["Тасдиқ кутилмоқда","warn"], Approved:["Тасдиқланди","ok"],
+  In_Progress:["Бажарилмоқда","info"], Submitted:["Текширувга","info"], In_Review:["Текширилмоқда","info"],
+  Accepted:["Қабул қилинди","ok"], Revision_Requested:["Қайта ишлаш","warn"], Planned:["Режалаштирилди","gray"],
+  Assigned:["Тайинланди","gray"], Created:["Яратилди","gray"], Blocked:["Тўхтаган","bad"], Escalated:["Эскалация","bad"],
+  Failed:["Хато","bad"], Closed:["Ёпилган","gray"], Declined:["Рад этилган","gray"], Cancelled:["Бекор","gray"],
+  Rejected:["Рад этилди","bad"], Expired:["Муддати ўтди","gray"]};
+const ACT = {publish_ad:"Пост/реклама чиқариш", send_customer_message:"Мижозларга хабар юбориш",
+  access_pii:"Шахсий маълумотга кириш", kb_modify:"Билим базасини ўзгартириш", spend_money:"Пул сарфлаш",
+  change_price:"Нарх ўзгартириш"};
+const AGENT = {ai_ceo:"AI CEO", marketing_content:"Marketing · Контент", sales_qualification:"Sales · Квалификация",
+  marketing_head:"Marketing · Бошлиқ", sales_head:"Sales · Бошлиқ"};
+const TYPE = {draft_content_plan:"Контент режаси ва постлар", qualify_leads:"Лидларни баҳолаш",
+  draft_followup:"Follow-up хабарлар", get_contact:"Алоқа маълумоти сўрови"};
+const JOBST = {queued:"навбатда", running:"ишлаяпти", done:"тайёр", error:"хато"};
+
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) { if (c === null || c === undefined || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+function badge(status) { const [t, c] = ST[status] || [status, "gray"]; return h("span", {class: "badge b-" + c, title: status}, t); }
+function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", 5000); }
+async function api(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": CSRF}, body: JSON.stringify(body || {})});
+  const j = await r.json().catch(() => ({error: "жавоб ўқилмади"}));
+  if (!r.ok) throw new Error(j.error || ("хато " + r.status));
+  return j;
+}
+const opened = new Set();
+function det(key, summary, body) {
+  const d = h("details", {}, h("summary", {}, summary), body);
+  if (opened.has(key)) d.open = true;
+  d.addEventListener("toggle", () => { d.open ? opened.add(key) : opened.delete(key); });
+  return d;
+}
+let LAST = null, selParent = null;
+
+function renderJobs(s) {
+  const box = $("#jobs"); box.replaceChildren();
+  if (!s.jobs.length) return;
+  box.append(h("div", {class: "mute"}, "Охирги топшириқлар:"));
+  for (const j of s.jobs) {
+    box.append(h("div", {class: "mute"}, `${j.id} · ${JOBST[j.status] || j.status} · `, j.text.slice(0, 70),
+      j.parent_task_id ? ` → ${j.parent_task_id}` : "", j.error ? ` · ХАТО: ${j.error}` : ""));
+  }
+}
+function renderParents(s) {
+  const box = $("#parents"); box.replaceChildren();
+  if (!s.parents.length) { box.append(h("div", {class: "empty"}, "Ҳали топшириқ йўқ. Юқорида AI CEO'га топшириқ беринг.")); return; }
+  for (const p of s.parents) {
+    const card = h("div", {class: "parent"});
+    card.append(h("h3", {}, p.task_id, badge(p.status), h("span", {class: "mute"}, p.text || p.title)));
+    if (p.kids.length) {
+      const tb = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Вазифа"), h("th", {}, "Масъул"), h("th", {}, "Ҳолат"), h("th", {}, "Уриниш"))));
+      const body = h("tbody");
+      for (const k of p.kids) {
+        const extra = [];
+        if (k.block_reason) extra.push(h("div", {class: "mute"}, "Сабаб: " + k.block_reason));
+        if (k.open_questions && k.open_questions.length && ["Blocked", "Escalated"].includes(k.status))
+          extra.push(h("div", {class: "mute"}, "Савол: " + k.open_questions.join(" ")));
+        if (k.review_notes) extra.push(h("div", {class: "mute"}, "Текширув: " + k.review_notes.slice(0, 160)));
+        body.append(h("tr", {},
+          h("td", {}, h("div", {}, TYPE[k.type] || k.type), h("div", {class: "mute"}, k.task_id), extra),
+          h("td", {}, AGENT[k.owner] || k.owner, k.llm ? h("div", {class: "mute"}, "Claude LLM") : null,
+            h("div", {class: "mute"}, "текширади: " + (AGENT[k.reviewer] || k.reviewer))),
+          h("td", {}, badge(k.status)), h("td", {}, `${k.attempts}/${k.max_attempts}`)));
+      }
+      tb.append(body); card.append(tb);
+    }
+    if (p.needs_human.length) {
+      const nh = h("div", {class: "warn", style: "margin-top:8px"}, "Сизнинг жавобингиз керак:");
+      card.append(nh);
+      for (const n of p.needs_human) {
+        card.append(h("div", {class: "mute"}, `${n.task_id}: ${(n.questions || []).join(" ") || n.reason}`));
+      }
+      card.append(h("button", {style: "margin-top:6px", onclick: () => { $("#taskText").value = p.text || ""; $("#taskText").focus(); }}, "Топшириқни аниқлаштириб қайта юбориш"));
+      if (p.needs_human.some(n => ["tool_failure", "reviewer_failure"].includes(n.reason)))
+        card.append(h("button", {style: "margin:6px 0 0 6px", disabled: s.busy, onclick: async () => {
+          try { await api("/api/retry/" + p.task_id); toast("Қайта уриниш бошланди"); load(); } catch (e) { toast(e.message, true); } }}, "Тўхтаган қисмларни қайта уриш"));
+    }
+    if (p.errors.length) {
+      card.append(det("err" + p.task_id, `Хатолар журнали (${p.errors.length})`,
+        h("div", {}, p.errors.map(e => h("div", {class: "mute"}, `${e.id} [${e.category}] ${e.text}`)))));
+    }
+    box.append(card);
+  }
+}
+function itemView(it) {
+  const head = it.post_id ? `${it.post_id} · ${it.channel}` : `${it.lead_id} · ${it.channel}`;
+  return h("div", {class: "item"}, h("div", {class: "mute"}, head), it.text);
+}
+async function decide(id, d) {
+  const msg = d === "approve" ? (ENV === "real" ? "Тасдиқлайсизми? Матн 'тасдиқланган' деб белгиланади. Ҳеч қаерга ЮБОРИЛМАЙДИ." : "Тасдиқлайсизми? Ҳозир фақат СИМУЛЯЦИЯ қилинади, ташқарига ҳеч нарса юборилмайди.") : "Рад этасизми?";
+  if (!confirm(msg)) return;
+  try { const r = await api("/api/approvals/" + id, {decision: d}); toast(d === "approve" ? (ENV === "real" ? "Тасдиқланди (юборилмади)" : "Тасдиқланди (СИМУЛЯЦИЯ)") : "Рад этилди"); load(); }
+  catch (e) { toast(e.message, true); }
+}
+function renderApprovals(s) {
+  const box = $("#approvals"); box.replaceChildren();
+  const pend = s.approvals.filter(a => a.state === "pending"), done = s.approvals.filter(a => a.state !== "pending");
+  $("#pendCount").textContent = pend.length;
+  if (!pend.length) box.append(h("div", {class: "empty"}, "Ҳозирча тасдиқ кутаётган қарор йўқ."));
+  for (const a of pend) {
+    const items = Array.isArray(a.content) ? a.content : [];
+    const card = h("div", {class: "card pending"},
+      h("div", {}, h("b", {}, ACT[a.action_type] || a.action_type), " ", h("span", {class: "badge b-warn"}, "хавф: " + a.risk), " ", h("span", {class: "mute"}, a.approval_id)),
+      h("div", {}, a.summary), h("div", {class: "mute"}, "Муддат: " + a.expires_at.replace("T", " ")));
+    if (items.length && items[0].text !== undefined) {
+      const list = h("div", {class: "items"}, items.map(itemView));
+      card.append(det("ap" + a.approval_id, `Айнан нима чиқарилади (${items.length} та)`, list));
+    } else {
+      card.append(h("pre", {class: "report"}, JSON.stringify(a.content, null, 1)));
+    }
+    const row = h("div", {class: "row", style: "margin-top:8px"});
+    row.append(h("button", {class: "ok", disabled: !a.can_release || s.busy, title: a.can_release ? "" : "Бу тур учун ижро ёзилмаган", onclick: () => decide(a.approval_id, "approve")}, (ENV === "real" ? "Тасдиқлайман (юборилмайди)" : "Тасдиқлайман (СИМУЛЯЦИЯ)")));
+    row.append(h("button", {class: "bad", disabled: s.busy, onclick: () => decide(a.approval_id, "decline")}, "Рад этаман"));
+    if (!a.can_release) row.append(h("span", {class: "mute"}, "MVP: бу тур фақат рад этилади"));
+    card.append(row); box.append(card);
+  }
+  if (done.length) {
+    box.append(det("aphist", `Қарор берилганлар (${done.length})`, h("div", {}, done.slice(0, 10).map(a =>
+      h("div", {class: "mute"}, `${a.approval_id} · ${ACT[a.action_type] || a.action_type} · ${a.state}${a.used ? (ENV === "real" ? " · матн сақланган (юборилмаган)" : " · СИМУЛЯЦИЯ бажарилган") : ""}`)))));
+  }
+}
+function renderReport(s) {
+  const box = $("#report"); box.replaceChildren();
+  const o = s.overall;
+  if (!o) { box.append(h("div", {class: "empty"}, s.parents.length ? "Ҳисобот ҳали сўралмаган. Тугмани босинг." : "Ҳисобот учун топшириқ йўқ.")); return; }
+  box.append(h("div", {class: "mute", style: "margin-top:6px"}, "Охирги ҳисобот: " + o.ts.replace("T", " ") + (s.overall_stale ? " · ЭСКИРГАН: ҳолат ўзгарган, янгиланг" : " · янги")));
+  if (o.ceo_summary) box.append(h("pre", {class: "report"}, o.ceo_summary));
+  else if (o.llm_error) box.append(h("div", {class: "warn"}, "LLM ҳисобот ёзолмади: " + o.llm_error));
+  if (o.summary_warning) box.append(h("div", {class: "warn"}, o.summary_warning));
+  const f = o.facts;
+  box.append(det("overall", "Тузилган ҳолат (код ҳисоблаган)", h("pre", {class: "report"},
+    `Топшириқлар: ${f.topshiriqlar}\n` + Object.entries(f.holat_soni).map(([k, v]) => `  ${k}: ${v}`).join("\n") +
+    `\nТасдиқ кутилмоқда: ${f.tasdiq_kutilmoqda.map(a => a.approval_id).join(", ") || "йўқ"}` +
+    `\nСизнинг жавобингиз керак: ${f.rahbardan_kerak.length}` +
+    `\n${ENV === "real" ? "Тасдиқланган (юборилмаган) матнлар" : "СИМУЛЯЦИЯ чиқиш ёзувлари"}: ${f.simulyatsiya_chiqish_yozuvlari}`)));
+}
+function renderLLM(s) {
+  const box = $("#llm"); box.replaceChildren();
+  if (!s.llm) { box.append(h("div", {class: "empty"}, "Симуляция режими: агентлар қоидали код (LLM эмас).")); $("#llmLine").textContent = ""; return; }
+  $("#llmLine").textContent = `Claude чақирувлари: ${s.llm.calls}`;
+  box.append(h("div", {}, `Моделлар: ${s.llm.models.join(", ") || "—"} · чақирувлар: ${s.llm.calls} (муваффақиятсиз: ${s.llm.failed}) · ${s.llm.seconds} сония`));
+  box.append(h("div", {class: "mute"}, Object.entries(s.llm.by_agent).map(([a, n]) => `${AGENT[a] || a}: ${n}`).join(" · ")));
+  box.append(det("llmrecent", "Охирги чақирувлар", h("div", {}, s.llm.recent.map(c => h("div", {class: "mute"}, `${c.call_id} · ${AGENT[c.agent] || c.agent} · ${c.task_id || "—"} · ${c.model} · ${c.s}с ${c.ok ? "" : "· ХАТО"}`)))));
+}
+function renderOutbox(s) {
+  const box = $("#outbox"); box.replaceChildren();
+  if (!s.outbox.length) { box.append(h("div", {class: "empty"}, "Бўш. Ҳеч нарса чиқарилмаган ёки юборилмаган.")); return; }
+  box.append(h("div", {class: "mute"}, `Жами кўрсатилган: ${s.outbox.length} (${ENV === "real" ? "ЮБОРИЛМАГАН" : "СИМУЛЯЦИЯ"})`));
+  box.append(det("outlist", "Рўйхатни кўриш", h("div", {class: "items"}, s.outbox.map(o => h("div", {class: "item"},
+    h("div", {class: "mute"}, `${o.outbox_id} · ${ACT[o.action_type] || o.action_type} · ${o.approval_id} · ${ENV === "real" ? "ЮБОРИЛМАГАН" : "СИМУЛЯЦИЯ"}`), (o.item.text || "").slice(0, 300))))));
+}
+function renderReady(s) {
+  const sec = $("#readySec"); sec.style.display = s.readiness ? "block" : "none";
+  if (!s.readiness) return;
+  const r = s.readiness, box = $("#ready"); box.replaceChildren();
+  box.append(h("div", {}, `Билим базаси: ${r.kb.ishlatiladigan}/${r.kb.jami} ёзув ишлатиладиган · лидлар: ${r.leads.яроқли}/${r.leads.jami} яроқли`));
+  box.append(h("div", {}, h("span", {class: "badge " + (r.ready_marketing ? "b-ok" : "b-bad")}, r.ready_marketing ? "Marketing: тайёр" : "Marketing: тайёр эмас"), " ",
+    h("span", {class: "badge " + (r.ready_sales ? "b-ok" : "b-warn")}, r.ready_sales ? "Sales: лидлар бор" : "Sales: лидлар йўқ")));
+  if (r.courses.length) box.append(h("div", {class: "mute"}, "Курслар: " + r.courses.map(c => c.title).join(", ")));
+  for (const x of (r.need_for_marketing || [])) box.append(h("div", {class: "mute"}, "Керак: " + x));
+  for (const x of r.errors) box.append(h("div", {class: "warn"}, x));
+  for (const x of r.warnings) box.append(h("div", {class: "mute"}, "Огоҳлантириш: " + x));
+  box.append(h("div", {class: "mute", style: "margin-top:6px"}, "Ёқилган ташқи каналлар: " + (s.channels_enabled.length ? s.channels_enabled.join(", ") + " (адаптер йўқ: ҳеч нарса юборилмайди)" : "йўқ (ҳаммаси ўчирилган)")));
+}
+function render(s) {
+  LAST = s;
+  $("#modePill").textContent = s.mode === "llm" ? "Режим: ҳақиқий Claude LLM" : "Режим: симуляция";
+  const b = $("#busyPill");
+  b.textContent = s.busy ? "AI CEO ишлаяпти…" : "AI CEO бўш"; b.className = "pill" + (s.busy ? " busy" : "");
+  $("#recNote").textContent = s.recovered.length ? `Қайта ишга тушганда ${s.recovered.length} та тугалланмаган иш хавфсиз давом эттирилди.` : "";
+  $("#budgetLine").textContent = s.budget ? ` · LLM лимити: соатига ${s.budget.used}/${s.budget.max}` : "";
+  $("#sendInfo").textContent = s.busy ? (s.mode === "llm" ? "LLM агентлар ишлаяпти (1–4 дақиқа)." : "Ишлаяпти.") : "";
+  renderReady(s); renderJobs(s); renderParents(s); renderApprovals(s); renderReport(s); renderLLM(s); renderOutbox(s);
+}
+
+let RW_SIG = "";
+function rwStatus(st) {
+  const m = {ready:["Кўриб чиқишни кутяпти","warn"], approved_for_instagram:["Маъқул · ҳали жойланмаган","info"], published:["Instagram'га жойланган","ok"],
+             rejected:["Рад этилган","gray"], reworking:["Қайта ишланяпти…","info"]};
+  const [t, c] = m[st] || [st, "gray"]; return h("span", {class: "badge b-" + c}, t);
+}
+async function rwDecide(it, decision) {
+  let feedback = null;
+  if (decision === "rework") { feedback = prompt("Нимани ўзгартирай? (оддий тилда ёзинг)"); if (!feedback) return; }
+  if (decision === "approve" && !confirm("Маъқул деб белгиланади. Instagram'га ҲАЛИ жойланмайди. Давом этамизми?")) return;
+  try { const r = await api("/api/ready/decision", {task: it.task, version: it.version, decision, feedback}); toast(r.note); RW_SIG = ""; loadReady(); }
+  catch (e) { toast(e.message, true); }
+}
+function renderReadyWorks(d) {
+  const sig = JSON.stringify(d); if (sig === RW_SIG) return; RW_SIG = sig;
+  $("#readyWorks").hidden = false; $("#rwCount").textContent = d.items.filter(i => i.status === "ready").length;
+  $("#rwWork").textContent = d.working ? "⏳ Creator ишлаяпти: " + d.working : (d.error ? "Хато: " + d.error : "");
+  const box = $("#rwList"); box.replaceChildren();
+  if (!d.items.length) box.append(h("div", {class: "empty"}, "Ҳозирча тайёр иш йўқ."));
+  for (const it of d.items) {
+    const vid = h("video", {controls: "", preload: "metadata", style: "width:200px;border-radius:8px;background:#000;flex:none", src: "/media/" + encodeURIComponent(it.file)});
+    const info = h("div", {style: "flex:1;min-width:240px"},
+      h("div", {class: "row"}, h("b", {}, it.task + " · v" + it.version), rwStatus(it.status)),
+      h("div", {}, "ҲУК: " + (it.hook || "")),
+      h("div", {class: "mute"}, (it.points || []).map((p, i) => (i + 1) + ") " + p.title + " — " + p.text).join("\n")),
+      h("div", {class: "item"}, (it.caption || "") + "\n" + (it.hashtags || []).join(" ")),
+      h("div", {class: "mute"}, it.probe ? `${it.probe.w}×${it.probe.h}, ${Math.round(it.probe.dur)} с` : ""));
+    if (it.status === "ready") {
+      info.append(h("div", {class: "row", style: "margin-top:8px"},
+        h("button", {class: "ok", onclick: () => rwDecide(it, "approve")}, "✅ Маъқул"),
+        h("button", {onclick: () => rwDecide(it, "rework")}, "🔄 Қайта ишла"),
+        h("button", {class: "bad", onclick: () => rwDecide(it, "reject")}, "❌ Рад этаман")));
+    }
+    box.append(h("div", {class: "card" + (it.status === "ready" ? " pending" : ""), style: "display:flex;gap:14px;flex-wrap:wrap"}, vid, info));
+  }
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "rwStudio") {
+    e.target.disabled = true; $("#rwSyncInfo").textContent = "интернетга чиқарилмоқда…";
+    try { const r = await api("/api/studio/sync"); $("#rwSyncInfo").textContent = "Янгиланди: " + (r.published || []).length + " та; телефондан буйруқ: " + (r.commands || []).length; RW_SIG = ""; loadReady(); }
+    catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+    return;
+  }
+  if (e.target.id !== "rwSync") return;
+  e.target.disabled = true; $("#rwSyncInfo").textContent = "юкланмоқда…";
+  try { const r = await api("/api/ready/sync"); $("#rwSyncInfo").textContent = r.added.length ? "Янги: " + r.added.join(", ") : "Янги видео йўқ"; RW_SIG = ""; loadReady(); }
+  catch (err) { toast(err.message, true); $("#rwSyncInfo").textContent = ""; }
+  finally { e.target.disabled = false; }
+});
+async function loadReady() {
+  if (ENV !== "real") return;
+  try { const r = await fetch("/api/ready"); if (r.ok) renderReadyWorks(await r.json()); } catch (e) {}
+}
+async function load() {
+  try { const r = await fetch("/api/state"); render(await r.json()); }
+  catch (e) { $("#busyPill").textContent = "сервер билан алоқа йўқ"; }
+}
+if (ENV === "real") {
+  document.title = "AI Компания · REAL панел";
+  const b = $("#envBanner"); b.classList.add("real");
+  b.textContent = "REAL РЕЖИМ: ҳақиқий бизнес маълумоти. Telegram, реклама ва мижозларга хабар ЎЧИРИЛГАН. Тасдиқланган матн ҳеч қаерга юборилмайди — уни қўлда ишлатасиз.";
+  $("#outTitle").textContent = "Тасдиқланган, лекин ЮБОРИЛМАГАН матнлар";
+  document.querySelectorAll("section .sub").forEach(e => { e.textContent = e.textContent.replace("Тасдиқлансангиз ҳам ҳозир фақат СИМУЛЯЦИЯ қилинади.", "Тасдиқласангиз ҳам матн ҳеч қаерга юборилмайди (ташқи каналлар ўчирилган)."); });
+  $("#outSub").textContent = "Тасдиқдан кейин матн шу ерда сақланади. Ҳеч қаерга юборилмайди ва эълон қилинмайди.";
+  $("#taskText").placeholder = "Масалан: <курс номи> учун 14 кун ичида 10 та ариза йиғиш режаси";
+  document.querySelectorAll(".chips").forEach(e => e.style.display = "none");
+}
+$("#sendBtn").addEventListener("click", async () => {
+  const text = $("#taskText").value.trim();
+  if (text.length < 5) { toast("Топшириқни ёзинг", true); return; }
+  try { await api("/api/tasks", {text}); toast("AI CEO'га юборилди"); $("#taskText").value = ""; load(); }
+  catch (e) { toast(e.message, true); }
+});
+document.querySelectorAll(".chips button").forEach(b => b.addEventListener("click", () => { $("#taskText").value = b.dataset.t; }));
+$("#repBtn").addEventListener("click", async () => {
+  try { $("#repBtn").disabled = true; toast("AI CEO ҳисобот тайёрлаяпти…"); const r = await api("/api/report");
+        toast(r.cached ? "Ҳолат ўзгармаган: LLM чақирилмади (кэшдан)" : "Ҳисобот янгиланди"); load(); }
+  catch (e) { toast(e.message, true); }
+  finally { $("#repBtn").disabled = false; }
+});
+load(); loadReady(); setInterval(() => { if (!document.hidden) { load(); loadReady(); } }, 2500);
+</script>
+</body>
+</html>
