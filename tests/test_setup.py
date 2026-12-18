@@ -247,8 +247,18 @@ class SecretScan(unittest.TestCase):
                 "Cloudflare токен": r"\bcfut_[A-Za-z0-9]{20,}", "имейл": r"(?!test\d+@example\.com|d@mail\.uz)[\w.+-]+@(?!users\.noreply\.github\.com|example\.com)[\w-]+\.(com|org|net|uz|ru)\b"}
     SKIP = {"node_modules", ".git", "__pycache__", ".wrangler", "runtime", "real"}
 
+    def candidates(self):
+        """Фақат репога тушадиган файллар (.gitignore'даги .env ва ҳ.к. — эганинг ҳақиқий калитлари — текширилмайди)."""
+        try:
+            r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", timeout=60)
+            if r.returncode == 0 and r.stdout.strip():
+                return [REPO / x for x in r.stdout.splitlines() if x]
+        except Exception:
+            pass
+        return list(REPO.rglob("*"))
+
     def files(self):
-        for p in REPO.rglob("*"):
+        for p in self.candidates():
             if p.is_file() and not (set(p.relative_to(REPO).parts) & self.SKIP) and p.suffix.lower() in (".py", ".md", ".json", ".toml", ".yml", ".yaml", ".mjs", ".js", ".ts", ".tsx", ".html", ".ps1", ".bat", ".example", ".txt", ""):
                 if p.name == "package-lock.json" or p.stat().st_size > 2_000_000:
                     continue
