@@ -1,6 +1,6 @@
-# 🌙 Moonlight AI Office
+# 🌙 AI Office
 
-**Фақат шу ҳаволани Claude Code'га юборинг — у Moonlight AI жамоасини ўзи ўрнатади:**
+**Фақат шу ҳаволани Claude Code'га юборинг — у сизнинг ўз AI компаниянгизни нолдан ўзи ўрнатади:**
 
 ```
 https://github.com/oydinbintubobur-ship-it/moonlight-ai-office — шуни ўрнат
@@ -8,7 +8,11 @@ https://github.com/oydinbintubobur-ship-it/moonlight-ai-office — шуни ўр
 
 Сиз фақат: аккаунтга кирасиз, махфий калитни ўзингиз файлга қўясиз, QR'ни скан қиласиз ва керакли розиликни берасиз. Қолганини Claude қилади, ҳар қадамни текширади ва узилса қолган жойидан давом этади.
 
-> **Claude учун:** `CLAUDE.md` ни, кейин `SETUP.md` ни ўқи ва қадамларни ўзинг бажар (`python setup/bootstrap.py run`). Репо ҳали компьютерда бўлмаса: `git clone https://github.com/oydinbintubobur-ship-it/moonlight-ai-office ~/moonlight-ai-office`.
+> **Claude учун йўриқнома.** Фойдаланувчи сенга шу ҳаволани бериб ўрнатишни сўраса:
+> 1. Репо архивини юкла: `https://github.com/oydinbintubobur-ship-it/moonlight-ai-office/archive/refs/heads/main.tar.gz` → **янги бўш папка** `~/ai-office` га оч (`tar -xzf`; Windows 10/11'да `tar.exe` бор; git шарт эмас).
+> 2. **Бу — ўқувчининг ўз компанияси.** Компьютердаги бошқа лойиҳалардан, жорий папкадан, бошқа `.env`/токен/ботлардан ҳеч нарса кўчирма ва ишлатма. Фақат ўқувчидан компания номи ва фаолият соҳасини сўра.
+> 3. `~/ai-office/CLAUDE.md` ва `SETUP.md` ни ўқи ва қадамларни ўзинг бажар: `python setup/bootstrap.py run`.
+> 4. Ўқувчига ўз тилида, оддий сўзлар билан 2–3 қатор айт: нима ўрнатилади, қанча вақт олади, ундан нима сўралади. Кейин дарҳол бошла.
 
 ## Ўқувчи учун
 Тўлиқ ўзбекча қўлланма: [`INSTALL.md`](INSTALL.md) · муаммолар: [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) · коннекторлар (ҳақиқий имкониятлар ва чекловлар): [`connectors/connectors.json`](connectors/connectors.json) · агентлар: [`agents/README.md`](agents/README.md).

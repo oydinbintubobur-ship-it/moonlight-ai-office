@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""«Тайёр ишлар» бўлими (Moonlight AI платформаси) учун умумий мантиқ.
+"""«Тайёр ишлар» бўлими (AI Office платформаси) учун умумий мантиқ.
 
 Видеолар Telegram'га ЭМАС, платформага келади. Қарорлар (Маъқул / Қайта ишла / Рад) шу ерда ёзилади.
 ХАВФСИЗЛИК: бу модул ҳеч қаерга жойламайди ва хабар юбормайди. «Маъқул» фақат тасдиқни қайд этади.
@@ -165,7 +165,7 @@ def sync_cloud():
     return {"added": added}
 
 
-# ====================================================================== Moonlight AI Studio (PWA, интернетда)
+# ====================================================================== AI Office Studio (PWA, интернетда)
 from .brand import STUDIO_REPO
 STUDIO_DIR = os.path.join(ROOT, "studio_repo")          # ҳосил қилинган нусха (калитсиз; шифрланган маълумот)
 CMD_STATE = os.path.join(STATE_DIR, "studio_cmds.json")
@@ -221,7 +221,7 @@ def publish_studio():
             changed.append(tid)
         if changed:
             _run(["git", "add", "-A", "data"], cwd=STUDIO_DIR)
-            _run(["git", "-c", "user.name=Moonlight AI", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Тайёр ишлар янгиланди"], cwd=STUDIO_DIR)
+            _run(["git", "-c", "user.name=AI Office", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Тайёр ишлар янгиланди"], cwd=STUDIO_DIR)
             _run(["git", "pull", "--rebase", "-q", "origin", "main"], cwd=STUDIO_DIR)
             _run(["git", "push", "-q", "origin", "main"], cwd=STUDIO_DIR)
         return {"published": changed}
@@ -363,7 +363,7 @@ def publish_snapshot(snap):
             open(a, "w", encoding="utf-8").write(json.dumps(snap, ensure_ascii=False))
             _run(["node", "tools/enc.mjs", "enc", a, b], cwd=STUDIO_DIR, env=env)
         _run(["git", "add", "-A", "data/snap.enc"], cwd=STUDIO_DIR)
-        _run(["git", "-c", "user.name=Moonlight AI", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Ҳолат янгиланди"], cwd=STUDIO_DIR)
+        _run(["git", "-c", "user.name=AI Office", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Ҳолат янгиланди"], cwd=STUDIO_DIR)
         _run(["git", "pull", "--rebase", "-q", "origin", "main"], cwd=STUDIO_DIR)
         _run(["git", "push", "-q", "origin", "main"], cwd=STUDIO_DIR)
         json.dump({"hash": h, "t": time.time()}, open(pf, "w", encoding="utf-8"))
@@ -414,7 +414,7 @@ def plan_tomorrow(topic, account="sim_test", hour_utc=5, days_ahead=1):
             os.makedirs(os.path.join(STUDIO_DIR, "queue"), exist_ok=True)
             _run(["node", "tools/enc.mjs", "enc", a, "queue/%s.enc" % vid], cwd=STUDIO_DIR, env=env)
         _run(["git", "add", "-A", "queue"], cwd=STUDIO_DIR)
-        _run(["git", "-c", "user.name=Moonlight AI", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Эртанги кун режаси навбатга: " + vid], cwd=STUDIO_DIR)
+        _run(["git", "-c", "user.name=AI Office", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Эртанги кун режаси навбатга: " + vid], cwd=STUDIO_DIR)
         _run(["git", "pull", "--rebase", "-q", "origin", "main"], cwd=STUDIO_DIR)
         _run(["git", "push", "-q", "origin", "main"], cwd=STUDIO_DIR)
         return {"video_id": vid, "key": key, "due": due, "hook": plan["hook"]}

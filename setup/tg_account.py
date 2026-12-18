@@ -154,14 +154,14 @@ def provision(adapter, state_path=PROV, env_path=None, company=None, log=print):
     if "owner" not in st:
         st["owner"] = adapter.me_id(); _save(state_path, st); log("✔ эга аниқланди (ID сақланди)")
     if "channel" not in st:
-        st["channel"] = adapter.create_channel("Moonlight AI | %s" % company, "%s — AI компания канали" % company); _save(state_path, st); log("✔ канал яратилди")
+        st["channel"] = adapter.create_channel("%s | AI" % company, "%s — AI компания канали" % company); _save(state_path, st); log("✔ канал яратилди")
     if "group" not in st:
-        st["group"] = adapter.create_forum("Moonlight AI | %s — Жамоа" % company, "%s — AI агентлар жамоаси (топиклар)" % company); _save(state_path, st); log("✔ форум-супергруппа яратилди")
+        st["group"] = adapter.create_forum("%s | AI жамоа" % company, "%s — AI агентлар жамоаси (топиклар)" % company); _save(state_path, st); log("✔ форум-супергруппа яратилди")
     if "bot_token" not in st:
         base = "moon_%s_%s" % (slug(company), secrets.token_hex(2))
         for _ in range(4):
             uname = (base[:26] + "_bot")
-            u, t = adapter.new_bot("Moonlight AI | %s" % company, uname)
+            u, t = adapter.new_bot("%s AI" % company, uname)
             if t:
                 st["bot_username"], st["bot_token"] = u, t; break
             base = "moon_%s_%s" % (slug(company), secrets.token_hex(2))
@@ -186,7 +186,7 @@ def provision(adapter, state_path=PROV, env_path=None, company=None, log=print):
 
 # ---------------------------------------------------------------- хавфсиз ЛОКАЛ ойна
 PAGE = """<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Moonlight AI — Telegram'га хавфсиз кириш</title>
+<title>AI Office — Telegram'га хавфсиз кириш</title>
 <style>body{font-family:system-ui,Segoe UI,sans-serif;background:#0f1430;color:#eef;max-width:560px;margin:30px auto;padding:0 16px}
 .c{background:#1a2150;border-radius:14px;padding:18px;margin:14px 0}input{width:100%;padding:11px;margin:6px 0;border-radius:8px;border:0;font-size:16px}
 button{background:#6c7bff;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer;margin-top:8px}a{color:#9cf}small{color:#aab}.ok{color:#7f7}.er{color:#f88}</style>

@@ -1,18 +1,18 @@
-name = "moonlight-scheduler"
+name = "ai-office-scheduler"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
-workers_dev = true               # HTTPS манзил: https://moonlight-scheduler.<СИЗНИНГ-SUBDOMAIN>.workers.dev
+workers_dev = true               # HTTPS манзил: https://ai-office-scheduler.<СИЗНИНГ-SUBDOMAIN>.workers.dev
 
 [triggers]
 crons = ["*/5 * * * *"]          # Cloudflare cron: ҳар 5 дақиқада (GitHub cron'га боғлиқлик йўқ)
 
 [[d1_databases]]
 binding = "DB"
-database_name = "moonlight-scheduler"
+database_name = "ai-office-scheduler"
 database_id = "REPLACE_WITH_D1_ID"   # setup/cloud_deploy.py `wrangler d1 create` дан кейин ўзи алмаштиради
 
 [vars]
-GH_REPO = "OWNER/moonlight-studio"   # setup/cloud_deploy.py ўзи алмаштиради
+GH_REPO = "OWNER/ai-office-studio"   # setup/cloud_deploy.py ўзи алмаштиради
 GH_WORKFLOW = "ops.yml"
 GH_REF = "main"
 SLOT_MIN = "5"

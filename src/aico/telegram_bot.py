@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Moonlight AI: Telegram бошқарув боти (фақат шахсий гуруҳ).
+"""AI Office: Telegram бошқарув боти (фақат шахсий гуруҳ).
 
 Қоидалар (кодда мажбурий):
 - Фақат .env даги TELEGRAM_GROUP_ID гуруҳидан ва TELEGRAM_OWNER_USER_ID эгасидан буйруқ қабул қилинади; бошқалар жимгина рад этилади.
@@ -408,7 +408,7 @@ class MoonBot:
         text = re.sub(r"@\w*bot\b", "", text).strip()
         cmd = text.split()[0].lower() if text.startswith("/") else None
         if cmd in ("/start", "/yordam", "/help"):
-            return self.send("Moonlight AI бошқарув боти.\nВазифани Direktor топигига оддий тилда ёзинг (ўзбекча кирилл/лотин, русча, тожикча, инглизча): AI CEO уни тегишли агентга беради.\n"
+            return self.send("AI Office бошқарув боти.\nВазифани Direktor топигига оддий тилда ёзинг (ўзбекча кирилл/лотин, русча, тожикча, инглизча): AI CEO уни тегишли агентга беради.\n"
                              "Хизмат буйруқлари: /holat, /topiklar, /bog <агент>, /diagnostika (AI IT), /qa (AI QA)", thread)
         if cmd == "/holat":
             return self.status(thread)
@@ -671,7 +671,7 @@ class MoonBot:
         path = os.path.join(STATE_DIR, "tasks.jsonl")
         n = sum(1 for _ in open(path, encoding="utf-8")) if os.path.exists(path) else 0
         bound = sum(1 for t in self.state["topics"].values() if t.get("agent"))
-        self.send("✅ Moonlight AI бот ишлаяпти.\nВазифалар: %d | Топиклар: %d (боғланган: %d)\nЖойлаш: ЎЧИРИЛГАН (тасдиқсиз ҳеч нарса чиқмайди)" % (n, len(self.state["topics"]), bound), thread)
+        self.send("✅ AI Office бот ишлаяпти.\nВазифалар: %d | Топиклар: %d (боғланган: %d)\nЖойлаш: ЎЧИРИЛГАН (тасдиқсиз ҳеч нарса чиқмайди)" % (n, len(self.state["topics"]), bound), thread)
 
     def list_topics(self, thread):
         rows = ["#%s — %s → %s" % (tid, t.get("name") or "номи номаълум", AGENTS[t["agent"]][0] if t.get("agent") else "боғланмаган")
@@ -778,7 +778,7 @@ def main(argv):
         print("Гуруҳ:", ch.get("title"), "| форум:", ch.get("is_forum"))
         print("Бот гуруҳда:", mem.get("status"), "| топикларни бошқара олади:", mem.get("can_manage_topics"), "| хабар ёза олади:", mem.get("can_send_messages", True))
     elif cmd == "report-test":
-        r = bot.send("🧪 ТЕСТ ҳисобот: Moonlight AI бот гуруҳга уланди. Бу синов хабари, ҳеч нарса жойланмаган.")
+        r = bot.send("🧪 ТЕСТ ҳисобот: AI Office бот гуруҳга уланди. Бу синов хабари, ҳеч нарса жойланмаган.")
         print("юборилди, message_id:", r.get("message_id"))
     elif cmd == "make-video":
         topic = argv[2]

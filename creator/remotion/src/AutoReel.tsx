@@ -14,7 +14,7 @@ export const autoDefaults: AutoProps = {
   hook: 'AI бизнесингизга қандай ёрдам беради?',
   points: [{title: 'Вақт', text: 'Такрорий ишларни AI қилади'}, {title: 'Ғоя', text: 'Контент ғоялари секундларда'}, {title: 'Мижоз', text: 'Саволларга тез жавоб'}],
   cta: 'Ўрганишни бугун бошланг',
-  brand: 'Moonlight AI',
+  brand: 'AI Office',
 };
 
 const fs = (t: string, big: number) => (t.length <= 28 ? big : t.length <= 48 ? big * 0.82 : t.length <= 70 ? big * 0.68 : big * 0.56);

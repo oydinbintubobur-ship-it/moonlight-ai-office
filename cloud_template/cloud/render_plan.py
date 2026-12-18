@@ -7,7 +7,7 @@ out = sys.argv[2]
 os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 props = os.path.abspath("out/props.json"); silent = os.path.abspath("out/silent.mp4")
 os.makedirs("out", exist_ok=True)
-json.dump({"hook": plan["hook"], "points": plan["points"], "cta": plan["cta"], "brand": "Moonlight AI"}, open(props, "w", encoding="utf-8"), ensure_ascii=False)
+json.dump({"hook": plan["hook"], "points": plan["points"], "cta": plan["cta"], "brand": os.environ.get("BRAND_NAME") or "AI Office"}, open(props, "w", encoding="utf-8"), ensure_ascii=False)
 r = subprocess.run(["npx", "remotion", "render", "src/index.ts", "AutoReel", silent, "--props=" + props, "--concurrency=2"], cwd="creator/remotion")
 if r.returncode: sys.exit("Remotion хатоси")
 cuts = [3.55, 6.45, 9.35, 12.15]

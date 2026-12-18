@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Moonlight AI Creator: локал видео студия (Google Flow'сиз).
+"""AI Creator: локал видео студия (Google Flow'сиз).
 
 Фақат компьютернинг ўзида ишлайди: FFmpeg + ImageMagick (+ Python стандарт кутубхонаси).
 Ҳеч қандай тармоқ, API ёки пуллик хизматга уланмайди. Кредит сарфламайди.
@@ -155,6 +155,16 @@ class Canvas:
 
 
 _TEXT = {}
+
+
+def _brand_name():
+    """Компания номи (config/company.json) — видеодаги белги ўқувчининг ўз номи бўлади."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+        from aico import brand
+        return brand.COMPANY
+    except Exception:
+        return "AI Office"
 
 
 def text_png(key, text, size=64, color="white", width=900, bg="#0b0e2a", pad=26):
@@ -332,7 +342,7 @@ def _prepare_texts():
     tx["punch"] = text_png("punch", "Ухлаш — ўчириш тугмаси эмас.", 62, "#2a2760", 900, "#ffffff")
     tx["zzz"] = text_png("zzz", "Z z z", 90, "#2a2760", 300, "none", 0)
     tx["next"] = text_png("next", "2-серия: тез кунда", 46, "white", 700, "#14183c", 18)
-    tx["brand"] = text_png("brand", "Moonlight AI", 40, "#ffffff", 420, "#14183c", 14)
+    tx["brand"] = text_png("brand", _brand_name(), 40, "#ffffff", 420, "#14183c", 14)
     return tx
 
 

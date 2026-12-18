@@ -41,7 +41,7 @@ export const Infographic: React.FC = () => {
         );
       })}
       <div style={{position: 'absolute', bottom: 110, width: '100%', textAlign: 'center', fontSize: 40, opacity: interpolate(frame, [230, 260], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}}>
-        Moonlight AI
+        AI Office
       </div>
     </AbsoluteFill>
   );

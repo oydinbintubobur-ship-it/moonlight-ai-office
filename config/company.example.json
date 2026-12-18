@@ -1,8 +1,8 @@
 {
-  "company_name": "Moonlight AI",
+  "company_name": "AI Office",
   "description": "сунъий интеллект курслари ва AI контент",
   "language": "uz-Cyrl",
-  "github": {"studio_repo": "OWNER/moonlight-studio", "cloud_repo": "OWNER/moonlight-cloud"},
+  "github": {"studio_repo": "OWNER/ai-office-studio", "cloud_repo": "OWNER/ai-office-cloud"},
   "onboarded": false,
   "platform_url": "",
   "consents": {

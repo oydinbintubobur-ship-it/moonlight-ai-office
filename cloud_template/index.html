@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="robots" content="noindex,nofollow">
-<title>Moonlight AI Studio</title>
+<title>AI Office Studio</title>
 <style>
 :root{--bg:#0b1020;--card:#151b34;--ink:#eef1ff;--mute:#9aa3c7;--ok:#2fd6a3;--warn:#ffcc4d;--bad:#ff6b6b;--brand:#7a6cff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:70px}
@@ -21,7 +21,7 @@ nav button{flex:1;border-radius:0;background:none;padding:14px 4px}nav button.on
 pre{white-space:pre-wrap;font:inherit;margin:6px 0}.hide{display:none}
 </style></head><body>
 <div id="offline" class="hide" style="background:#4a3b10;color:#ffcc4d;padding:8px 14px;text-align:center;font-size:14px"></div>
-<header><h1>🌙 Moonlight AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Қулфлаш</button></header>
+<header><h1>🌙 AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Қулфлаш</button></header>
 <div class="wrap">
  <div id="login" class="card"><b>Кириш</b><p class="mute">Маълумот шифрланган. Махфий сўзни киритинг (у фақат шу қурилмада ишлатилади).</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Махфий сўз"><div class="row"><label class="mute"><input type="checkbox" id="rem" style="width:auto"> Шу телефонда эслаб қол</label></div>
@@ -36,7 +36,7 @@ pre{white-space:pre-wrap;font:inherit;margin:6px 0}.hide{display:none}
 </div>
 <nav class="hide" id="nav"><button data-t="works" class="on">🎬 Ишлар</button><button data-t="plan">📅 Режа</button><button data-t="rep">📊 Ҳисобот</button><button data-t="cmd">💬 Буйруқ</button></nav>
 <script>
-const REPO = "OWNER/moonlight-studio", $ = (s) => document.querySelector(s);
+const REPO = "OWNER/ai-office-studio", $ = (s) => document.querySelector(s);
 let KEY = null, ITEMS = [], URLS = {};
 const enc = new TextEncoder(), dec = new TextDecoder();
 async function deriveKey(pw, salt) {
@@ -123,7 +123,7 @@ function renderPlan() {
   if (!(DB.plan || []).length) box.append(el("div", {class:"card mute"}, "Режа бўш."));
   for (const it of [...(DB.plan || [])].sort((x, y) => y.due.localeCompare(x.due))) {
     const acct = (DB.accounts || []).find((q) => q.id === it.account), [t, c] = PST[it.status] || [it.status, ""];
-    const sim = it.url && it.url.includes("sim.moonlight.invalid");
+    const sim = it.url && it.url.includes("sim.office.invalid");
     const card = el("div", {class:"card"}, el("div", {class:"row"}, el("b", {}, fmt(it.due)), el("span", {class:"badge b-" + c}, t)),
       el("div", {class:"mute"}, "Аккаунт: " + (acct ? acct.handle + (acct.auto ? " · автоматик" : " · қўлда тасдиқ") : it.account) + " · Видео: " + it.video_id),
       el("div", {class:"mute"}, "Уриниш: " + (it.attempts || 0) + "/" + (it.max || 4) + (it.next_try && it.status === "retry" ? " · кейингиси: " + fmt(it.next_try) : "")));

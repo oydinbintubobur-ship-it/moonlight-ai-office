@@ -14,7 +14,8 @@ TEST_MODE = MODE == "test"
 DATA_CLASS = MODE
 SCHEMA_VERSION = "1.0"
 # Лойиҳа номи: шахсий ишлар учун (компания эмас)
-PROJECT_NAME = "Moonlight AI"
+from . import brand as _brand
+PROJECT_NAME = _brand.COMPANY
 if TEST_MODE:
     BANNER = "ТЕСТ: сохта маълумот асосида. Ҳақиқий натижа эмас."
     HUMAN_ID = "TEST-HUMAN"

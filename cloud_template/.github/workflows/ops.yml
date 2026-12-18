@@ -1,4 +1,4 @@
-name: Moonlight AI Office — worker (жойлаш, назорат, буйруқлар)
+name: AI Office — worker (жойлаш, назорат, буйруқлар)
 on:
   schedule:
     - cron: "*/15 * * * *"

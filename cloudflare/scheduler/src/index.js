@@ -1,4 +1,4 @@
-// Moonlight AI scheduler (Cloudflare Worker, бепул тариф). Вазифа: ишончли вақт ўлчагич.
+// AI Office scheduler (Cloudflare Worker, бепул тариф). Вазифа: ишончли вақт ўлчагич.
 // Ҳар 5 дақиқада: (1) жорий слот учун вазифа яратади, (2) муддати келганларни ЭГАЛЛАЙДИ (атомик), (3) GitHub Actions workflow'ни
 // ишга туширади, (4) ишга тушганини текширади, (5) кечиккан/қотганларни тиклайди. Шифрланган маълумотни ЎҚИМАЙДИ, калитлари йўқ.
 import { handleApi, dispatchCmd } from "./api.js";
@@ -31,7 +31,7 @@ function authOk(req, env) {
   if (!s || t.length !== s.length) return false;
   let d = 0; for (let i = 0; i < s.length; i++) d |= t.charCodeAt(i) ^ s.charCodeAt(i); return d === 0;
 }
-const gh = (env, path, init = {}) => fetch((env.GH_API || "https://api.github.com") + path, { ...init, headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "moonlight-scheduler", ...(init.headers || {}) } });
+const gh = (env, path, init = {}) => fetch((env.GH_API || "https://api.github.com") + path, { ...init, headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ai-office-scheduler", ...(init.headers || {}) } });
 
 export async function tick(env, nowMs) {
   const slotMs = (+env.SLOT_MIN || 5) * 60000, slot = Math.floor(nowMs / slotMs) * slotMs, now = iso(nowMs);

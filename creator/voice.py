@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Moonlight AI Creator: диктор овози.
+"""AI Creator: диктор овози.
 
 ElevenLabs'га БУ ФАЙЛ УЛАНМАЙДИ ва API чақирмайди. Фақат:
   - estimate(): овоз учун белги ҳисоби (чақирувсиз)

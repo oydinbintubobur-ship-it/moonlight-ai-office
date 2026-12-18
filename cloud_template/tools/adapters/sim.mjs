@@ -7,5 +7,5 @@ export async function publish({ acct, item, db }) {
     const e = new Error("симуляция: сўровлар лимити (429)"); e.kind = item.sim.kind || "rate_limit"; db.sim_ledger[item.key]--; throw e;
   }
   const id = "sim_" + createHash("sha256").update(item.key).digest("hex").slice(0, 12);
-  return { post_id: id, url: "https://sim.moonlight.invalid/p/" + id, accepted_calls: n };
+  return { post_id: id, url: "https://sim.office.invalid/p/" + id, accepted_calls: n };
 }

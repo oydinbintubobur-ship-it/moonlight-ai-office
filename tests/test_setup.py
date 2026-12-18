@@ -191,8 +191,6 @@ class T(unittest.TestCase):
         self.assertIsNone(voice_in.transcribe("/no/such/file.ogg"))
 
     def test_agent_prompts_follow_company_config(self):
-        from aico import brand
-        self.assertTrue(brand.COMPANY)
         src = (REPO / "src" / "aico" / "telegram_bot.py").read_text(encoding="utf-8")
         self.assertIn("brand.COMPANY", src)
 
@@ -328,6 +326,16 @@ class UniversalInstaller(unittest.TestCase):
         r = subprocess.run(["git", "remote"], cwd=str(d), capture_output=True, text=True)
         self.assertEqual(r.stdout.split(), ["upstream"])                                      # origin йўқ: муаллиф репосига тасодифан push бўлмайди
 
+    def test_student_sees_own_brand_not_authors(self):
+        bad = []
+        for p in SecretScan().candidates():
+            if p.is_file() and p.suffix in (".py", ".json", ".md", ".js", ".mjs", ".html", ".tsx", ".yml", ".toml", ".webmanifest", ".ps1", ".bat") and "tests" not in p.parts and p.name != "LICENSE":
+                t = p.read_text(encoding="utf-8", errors="ignore")
+                for needle in ("Moonlight AI", "moonlight-studio", "moonlight-scheduler", "Moonlight-AI-Office"):
+                    if needle in t:
+                        bad.append("%s:%s" % (p.relative_to(REPO), needle))
+        self.assertEqual(bad, [])                                                         # видео белгиси, канал/бот номи, PWA, репо номлари — ўқувчиники
+
     def test_no_author_accounts_in_tracked_files(self):
         bad = []
         for p in SecretScan().candidates():
@@ -407,7 +415,7 @@ class TelegramFromScratch(unittest.TestCase):
         sp = self.d / "p.json"; sp.write_text(json.dumps({"consent": True}))
         st = self.tga.provision(a, state_path=sp, env_path=self.d / ".env", log=lines.append)
         self.assertEqual(a.calls, ["me", "channel", "forum", "bot", "admin_group", "admin_channel", "link"])
-        self.assertEqual(a.ch_title, "Moonlight AI | Нилуфар Академия")
+        self.assertEqual(a.ch_title, "Нилуфар Академия | AI")                       # ўқувчининг ўз номи, муаллифнинг брендисиз
         self.assertTrue(a.bot_name[1].endswith("_bot") and 5 <= len(a.bot_name[1]) <= 32 and re.fullmatch(r"[A-Za-z0-9_]+", a.bot_name[1]), a.bot_name)
         env = self.common.read_env(self.d / ".env")
         self.assertEqual((env["TELEGRAM_GROUP_ID"], env["TELEGRAM_CHANNEL_ID"], env["TELEGRAM_OWNER_USER_ID"]), ("-1002002", "-1002001", "4242"))

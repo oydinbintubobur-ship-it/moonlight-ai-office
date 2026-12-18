@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
 WRANGLER = ["npx", "--yes", "wrangler@4.176.0"]          # версия қотирилган (авто-янгиланиш йўқ)
-D1_NAME = "moonlight-scheduler"
+D1_NAME = "ai-office-scheduler"
 SALT = b"moonlight-login-v1"
 
 
@@ -73,20 +73,20 @@ def deploy(dry=True):
         rc2, st = r.run([gh, "auth", "status"], desc="gh рухсатлари")
         if "workflow" not in st:
             return "waiting_user", "GitHub'га workflow рухсати керак (Actions файлларини юклаш учун): эга `gh auth refresh -s workflow` ни ўзи ишга туширади (браузерда тасдиқлайди)", r.plan
-    studio = "%s/%s" % (owner, cfg.get("github", {}).get("studio_repo", "OWNER/moonlight-studio").split("/")[-1])
+    studio = "%s/%s" % (owner, cfg.get("github", {}).get("studio_repo", "OWNER/ai-office-studio").split("/")[-1])
     sdir = common.ROOT / "studio_repo"
     # 1) studio репо
     if not dry:
         if not (sdir / ".git").exists():
             shutil.copytree(common.ROOT / "cloud_template", sdir, dirs_exist_ok=True)
             idx = sdir / "index.html"
-            idx.write_text(idx.read_text(encoding="utf-8").replace("OWNER/moonlight-studio", studio), encoding="utf-8")
+            idx.write_text(idx.read_text(encoding="utf-8").replace("OWNER/ai-office-studio", studio), encoding="utf-8")
     rc, out = r.run([gh, "repo", "view", studio], desc="repo бор-йўқ")
     if dry or rc != 0:
-        r.run([gh, "repo", "create", studio, "--public", "--description", "Moonlight AI Studio (шифрланган маълумот)"], desc="studio репо (public, маълумот AES-256-GCM)")
+        r.run([gh, "repo", "create", studio, "--public", "--description", "AI Office Studio (шифрланган маълумот)"], desc="studio репо (public, маълумот AES-256-GCM)")
     if not dry:
         for a in (["git", "init", "-q", "-b", "main"], ["git", "add", "-A"],
-                  ["git", "-c", "user.name=Moonlight AI", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Биринчи нусха"],
+                  ["git", "-c", "user.name=AI Office", "-c", "user.email=noreply@users.noreply.github.com", "commit", "-q", "-m", "Биринчи нусха"],
                   ["git", "remote", "add", "origin", "https://github.com/%s.git" % studio], ["git", "push", "-u", "origin", "main"]):
             if (sdir / ".git").exists() and a[1] == "init":
                 continue
@@ -114,7 +114,7 @@ def deploy(dry=True):
         else:
             dbid = m.group(1)
         t = (sch / "wrangler.toml").read_text(encoding="utf-8")
-        t = t.replace("REPLACE_WITH_D1_ID", dbid).replace("OWNER/moonlight-studio", studio)
+        t = t.replace("REPLACE_WITH_D1_ID", dbid).replace("OWNER/ai-office-studio", studio)
         (sch / "wrangler.toml").write_text(t, encoding="utf-8")
     r.run(WRANGLER + ["d1", "execute", D1_NAME, "--remote", "--file=schema.sql", "-y"], cwd=str(sch), extra_env=ce, desc="схема")
     sec = {"STATUS_TOKEN": env.get("SCHEDULER_STATUS_TOKEN", ""), "GH_TOKEN": env.get("GH_DISPATCH_TOKEN", ""),

@@ -24,7 +24,7 @@ export const MotionTitle: React.FC = () => {
         })}
       </div>
       <div style={{position: 'absolute', bottom: 120, width: '100%', textAlign: 'center', fontSize: 42, color: '#cdd3ff', opacity: interpolate(frame, [150, 180], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}}>
-        Moonlight AI
+        AI Office
       </div>
     </AbsoluteFill>
   );

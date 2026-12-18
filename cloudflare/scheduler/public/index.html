@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png"><meta name="robots" content="noindex,nofollow">
-<title>Moonlight AI Office</title>
+<title>AI Office</title>
 <style>
 :root{--bg:#0b1020;--card:#151b34;--ink:#eef1ff;--mute:#9aa3c7;--ok:#2fd6a3;--warn:#ffcc4d;--bad:#ff6b6b;--brand:#7a6cff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:74px}
@@ -21,7 +21,7 @@ nav button{flex:1;border-radius:0;background:none;padding:12px 2px;font-size:13p
 pre{white-space:pre-wrap;font:inherit;margin:6px 0}.hide{display:none}
 </style></head><body>
 <div id="offline" class="hide" style="padding:8px 14px;text-align:center;font-size:14px"></div>
-<header><h1>🌙 Moonlight AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Чиқиш</button></header>
+<header><h1>🌙 AI Office</h1><span class="mute" id="st"></span><button id="lock" class="hide">Чиқиш</button></header>
 <div class="wrap">
  <div id="login" class="card"><b>Шахсий кириш</b><p class="mute">Махфий сўзни киритинг. Маълумот шифрланган: сўз сизнинг қурилмангизда қолади, серверга фақат текширгич юборилади.</p>
   <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Махфий сўз"><div class="row"><label class="mute"><input type="checkbox" id="show" style="width:auto"> Сўзни кўрсат</label> <label class="mute"><input type="checkbox" id="rem" style="width:auto"> Шу қурилмада эслаб қол</label></div>
@@ -208,7 +208,7 @@ function renderPlan() {
   const box = $("#planlist"); box.replaceChildren();
   if (!(DB.plan || []).length) box.append(el("div", {class:"card mute"}, "Режа бўш."));
   for (const it of [...(DB.plan || [])].sort((x, y) => y.due.localeCompare(x.due))) {
-    const acct = (DB.accounts || []).find((q) => q.id === it.account), [t, c] = PST[it.status] || [it.status, ""], sim = it.url && it.url.includes("sim.moonlight.invalid");
+    const acct = (DB.accounts || []).find((q) => q.id === it.account), [t, c] = PST[it.status] || [it.status, ""], sim = it.url && it.url.includes("sim.office.invalid");
     const card = el("div", {class:"card"}, el("div", {class:"row"}, el("b", {}, fmt(it.due)), el("span", {class:"badge " + c}, t)),
       el("div", {class:"mute"}, "Аккаунт: " + (acct ? acct.handle + (acct.auto ? " · автоматик" : " · қўлда тасдиқ") : it.account) + " · Видео: " + it.video_id),
       el("div", {class:"mute"}, "Уриниш: " + (it.attempts || 0) + "/" + (it.max || 4) + (it.next_try && it.status === "retry" ? " · кейингиси: " + fmt(it.next_try) : "")));

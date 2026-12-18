@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Moonlight AI Office — ўрнатиш оркестратори.
+"""AI Office — ўрнатиш оркестратори.
 
   python setup/bootstrap.py run        # қолган қадамларни кетма-кет бажаради (қайта бошласа, тайёрини ўтказади)
   python setup/bootstrap.py status     # ҳар қадам ҳолати

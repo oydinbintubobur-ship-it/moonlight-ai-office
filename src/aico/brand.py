@@ -21,8 +21,8 @@ def _cfg():
 
 _c = _cfg()
 _g = _c.get("github", {})
-COMPANY = os.environ.get("COMPANY_NAME") or _c.get("company_name") or "Moonlight AI"
+COMPANY = os.environ.get("COMPANY_NAME") or _c.get("company_name") or "AI Office"
 DESCRIPTION = os.environ.get("COMPANY_DESCRIPTION") or _c.get("description") or "сунъий интеллект курслари ва AI контент"
-STUDIO_REPO = os.environ.get("STUDIO_REPO") or _g.get("studio_repo") or "OWNER/moonlight-studio"
-CLOUD_REPO = os.environ.get("CLOUD_REPO") or _g.get("cloud_repo") or "OWNER/moonlight-cloud"
+STUDIO_REPO = os.environ.get("STUDIO_REPO") or _g.get("studio_repo") or "OWNER/ai-office-studio"
+CLOUD_REPO = os.environ.get("CLOUD_REPO") or _g.get("cloud_repo") or "OWNER/ai-office-cloud"
 PLATFORM_URL = os.environ.get("PLATFORM_URL") or _c.get("platform_url") or ""

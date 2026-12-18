@@ -1,4 +1,4 @@
-// Moonlight AI Office API (шахсий логин, шифрланган маълумот узатиш, оффлайн навбатдан келган буйруқлар).
+// AI Office API (шахсий логин, шифрланган маълумот узатиш, оффлайн навбатдан келган буйруқлар).
 // Worker шифрланган маълумотни ОЧА ОЛМАЙДИ: махфий сўз унда йўқ, фақат логин текширгичи (verifier) бор.
 const enc = new TextEncoder();
 const iso = (t = Date.now()) => new Date(t).toISOString();
@@ -18,7 +18,7 @@ async function authed(req, env) {
   if (!env.SESSION_SECRET || !exp || !sig || +exp < Date.now() / 1000) return false;
   return same(sig, await hmac(env.SESSION_SECRET, "ml1." + exp));
 }
-export const ghFetch = (env, path, init = {}) => fetch((env.GH_API || "https://api.github.com") + path, { ...init, headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "moonlight-scheduler", ...(init.headers || {}) } });
+export const ghFetch = (env, path, init = {}) => fetch((env.GH_API || "https://api.github.com") + path, { ...init, headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ai-office-scheduler", ...(init.headers || {}) } });
 
 export async function dispatchCmd(env, id, body) {
   if (!env.GH_TOKEN) return "GH_TOKEN йўқ";
