@@ -127,7 +127,16 @@ def s_node(ctx):
             rc, out = sh(["npm", "ci", "--no-audit", "--no-fund"], cwd=str(p))
             if rc != 0:
                 return "error", "%s: npm ci: %s" % (d, out[-250:])
-    return "done", "Node боғлиқликлари (қотирилган lock'дан) ўрнатилди"
+    # Remotion'нинг видео рендер браузерини (~130 МБ) ҲОЗИР юклаймиз: биринчи видеода тармоқ узилишидан рендер йиқилмасин
+    note = ""
+    for attempt in range(3):
+        rc, out = sh(["npx", "remotion", "browser", "ensure"], cwd=str(ROOT / "creator" / "remotion"), timeout=900)
+        if rc == 0:
+            note = "; рендер браузери тайёр"
+            break
+    else:
+        note = "; ОГОҲЛАНТИРИШ: рендер браузери юкланмади (тармоқ?) — `python setup/bootstrap.py run --only node --force` билан қайта уринилади"
+    return "done", "Node боғлиқликлари (қотирилган lock'дан) ўрнатилди" + note
 
 
 def c_node():

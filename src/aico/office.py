@@ -162,11 +162,15 @@ class Office:
     def _notify(self, t):
         if not self.notify or t.get("notified"):
             return
-        try:
-            self.notify(t)
-            t["notified"] = True
-        except Exception as e:
-            t["notify_error"] = "%s: %s" % (type(e).__name__, str(e)[:160])
+        for attempt in range(3):                      # тармоқ вақтинча узилса, қайта уриниш
+            try:
+                self.notify(t)
+                t["notified"] = True
+                t.pop("notify_error", None)
+                break
+            except Exception as e:
+                t["notify_error"] = "%s: %s" % (type(e).__name__, str(e)[:160])
+                time.sleep(2 if attempt < 2 and not os.environ.get("AICO_TEST_FAST") else 0)
         with self.lock:
             self._save()
 
