@@ -396,7 +396,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise BadRequest(str(e))
             if p == "/api/office/tasks" and not core.TEST_MODE:
                 try:
-                    return self._json(200, {"task": OFFICE.submit(body.get("text"), source="panel")})
+                    return self._json(200, {"task": OFFICE.submit(body.get("text"), source="telegram" if (body.get("meta") or {}).get("thread") else "panel", ref=body.get("ref"), meta=body.get("meta"))})
                 except ValueError as e:
                     raise BadRequest(str(e))
             if p == "/api/office/retry" and not core.TEST_MODE:
@@ -478,7 +478,12 @@ def main():
     global OFFICE
     if not core.TEST_MODE:
         from aico.office import Office
-        OFFICE = Office(legacy_submit=lambda t: APP.submit(t))
+        try:
+            from aico.office_notify import Notifier
+            _nt = Notifier()
+        except Exception:
+            _nt = None                                # Telegram созланмаган бўлса, Office барибир ишлайди
+        OFFICE = Office(legacy_submit=lambda t: APP.submit(t), notify=(_nt.on_done if _nt else None))
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     for ap_ in a.alias_port:
         if ap_ != PORT:

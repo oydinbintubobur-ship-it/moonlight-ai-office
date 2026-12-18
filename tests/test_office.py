@@ -91,6 +91,19 @@ class T(unittest.TestCase):
         self.assertEqual(wait(o2, t["id"], ("done",))["status"], "done")             # қолган жойидан давом этди
         self.assertEqual(len(o2.tasks), 1)
 
+    def test_notify_called_once_and_failure_is_harmless(self):
+        got = []
+        o = FakeLLM(notify=lambda t: got.append((t["id"], t["status"], (t.get("meta") or {}).get("thread"))))
+        t = o.submit("видео тайёрла", source="telegram", meta={"thread": 3})
+        wait(o, t["id"], ("done",)); time.sleep(0.5)
+        self.assertEqual(got, [(t["id"], "done", 3)])                                # бир марта ва тўғри топик билан
+        def boom(task): raise RuntimeError("Telegram ўчиқ")
+        o2 = FakeLLM(notify=boom)
+        t2 = o2.submit("пост ёзиб бер")
+        s = wait(o2, t2["id"], ("done",)); time.sleep(0.5)
+        s = next(x for x in o2.snapshot()["tasks"] if x["id"] == t2["id"])
+        self.assertEqual(s["status"], "done")                                         # юбориш хатоси вазифани бузмайди
+
     def test_rate_limit_and_validation(self):
         o = FakeLLM()
         with self.assertRaises(ValueError):

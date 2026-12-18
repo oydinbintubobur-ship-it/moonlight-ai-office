@@ -413,6 +413,14 @@ class MoonBot:
         t = self.state["topics"].get(str(thread or 0), {})
         if t.get("agent") != "ceo":
             return self.send("Вазифаларни Direktor топигига ёзинг: уни AI CEO қабул қилади.", thread)
+        if not needs_approval(text):
+            try:                                   # ҳақиқий бажарилиш: панелдаги Office (CEO → Marketing → Creator)
+                from . import office_notify
+                tk = office_notify.submit_to_panel(text, thread, ref="tg:%s" % m.get("message_id"))
+                return self.send("📥 %s қабул қилинди → AI CEO. Занжир: CEO → Marketing → Creator (2–4 дақиқа). Натижа шу ерга келади; ҳеч нарса жойланмайди." % tk["id"], thread)
+            except Exception as e:
+                self.log("office_unreachable", err=self.tg._redact(e)[:120])
+                self.send("⚠️ Панел жавоб бермади (компьютерда ишламаяпти). Вазифа бажарилмайди, фақат қайд этилди. Панелни ишга туширинг.", thread)
         self.new_task(text, thread)
 
 

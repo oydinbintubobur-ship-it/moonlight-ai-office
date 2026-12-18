@@ -206,9 +206,9 @@ def worker(tmp):
         check("Лид маълумоти йўқ: Sales вазифаси ўйлаб топмайди, савол беради (Blocked)",
               q["status"] == "Blocked" and q["block_reason"] == "no_leads", (q["status"], q["block_reason"]))
 
-        print("REAL-7. Ёпиқ тармоқ: агент/ядро кодида тармоқ кутубхонаси йўқ; фақат 2 та Telegram модули")
+        print("REAL-7. Ёпиқ тармоқ: агент/ядро кодида тармоқ кутубхонаси йўқ; фақат 3 та Telegram модули")
         pat = r"^\s*(?:import|from)\s+(requests|urllib|socket|http|smtplib|ftplib|webbrowser|aiohttp|httpx|telegram|telebot)\b"
-        NET_OK = {"telegram_api.py", "telegram_bot.py"}      # ягона рухсат этилган: Telegram Bot API (фақат эгага ва битта гуруҳга)
+        NET_OK = {"telegram_api.py", "telegram_bot.py", "office_notify.py"}      # ягона рухсат этилган: Telegram Bot API (фақат эгага ва битта гуруҳга)
         bad, net_files = [], set()
         for f in (BASE / "src" / "aico").glob("*.py"):
             hits = re.findall(pat, f.read_text(encoding="utf-8"), re.M)

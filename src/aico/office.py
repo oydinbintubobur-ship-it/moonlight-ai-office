@@ -45,11 +45,12 @@ def _norm(t):
 
 
 class Office:
-    def __init__(self, legacy_submit=None):
+    def __init__(self, legacy_submit=None, notify=None):
         self.path = TASKS                           # ҳар Office ўз файлини эслаб қолади (синовда ўзаро аралашмайди)
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         self.lock = threading.RLock()
         self.legacy = legacy_submit
+        self.notify = notify                         # натижани Telegram'га юбориш (ихтиёрий)
         self.tasks = self._load()
         self.state = {a[0]: {"state": "waiting", "task": None, "since": _now(), "error": None, "last_ok": None} for a in AGENTS}
         for t in self.tasks:                     # қайта ёқилганда тугалланмаган ишлар навбатга қайтади
@@ -73,7 +74,7 @@ class Office:
         os.replace(tmp, self.path)
 
     # ------------------------------------------------------------ ташқи интерфейс
-    def submit(self, text, source="platform", ref=None):
+    def submit(self, text, source="platform", ref=None, meta=None):
         text = (text or "").strip()
         if not (5 <= len(text) <= 1500):
             raise ValueError("топшириқ 5 дан 1500 белгигача бўлиши керак")
@@ -85,7 +86,7 @@ class Office:
             if recent >= MAX_PER_HOUR:
                 raise ValueError("соатлик лимит (%d топшириқ): Claude обунасини асраш учун" % MAX_PER_HOUR)
             t = {"id": "OF-%03d" % (len(self.tasks) + 1), "text": text, "source": source, "ref": ref, "created": _now(), "t": time.time(),
-                 "status": "queued", "intent": None, "topic": None, "stages": {}, "result": None, "error": None}
+                 "status": "queued", "meta": meta or {}, "intent": None, "topic": None, "stages": {}, "result": None, "error": None}
             self.tasks.append(t)
             self._save()
         self.wake.set()
@@ -99,7 +100,7 @@ class Office:
             for k, s in list(t["stages"].items()):
                 if s.get("status") == "error":
                     del t["stages"][k]
-            t["status"], t["error"] = "queued", None
+            t["status"], t["error"], t["notified"] = "queued", None, False
             self._save()
         self.wake.set()
         return t
@@ -156,6 +157,18 @@ class Office:
                     with self.lock:
                         t["status"], t["error"] = "error", "%s: %s" % (type(e).__name__, str(e)[:200])
                         self._save()
+                self._notify(t)
+
+    def _notify(self, t):
+        if not self.notify or t.get("notified"):
+            return
+        try:
+            self.notify(t)
+            t["notified"] = True
+        except Exception as e:
+            t["notify_error"] = "%s: %s" % (type(e).__name__, str(e)[:160])
+        with self.lock:
+            self._save()
 
     def _stage(self, t, aid, fn):
         """Битта агент босқичи: ҳолат ёзилади, натижа сақланади (қайта ёқилганда ўтказиб юборилади)."""

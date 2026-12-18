@@ -2,7 +2,7 @@
 
 > ТЕСТ: сохта маълумот асосида. Ҳақиқий натижа эмас.
 
-Вақт: 2026-12-18T07:49:21. Режим: локал, коннекторсиз, СОХТА маълумот. Агентлар ва 'инсон' қарорлари СИМУЛЯЦИЯ.
+Вақт: 2026-12-18T08:40:29. Режим: локал, коннекторсиз, СОХТА маълумот. Агентлар ва 'инсон' қарорлари СИМУЛЯЦИЯ.
 
 ## Сценарийлар
 
@@ -172,7 +172,7 @@
 
 ## Глобал текширувлар
 
-- [ ] Тармоқ/коннектор кутубхоналари ишлатилмаган; subprocess фақат llm.py да (LLM'га --tools "") → ['ready_works.py:subprocess', 'ready_works.py:subprocess', 'telegram_api.py:urllib', 'telegram_api.py:urllib', 'telegram_api.py:urllib', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:urllib', 'voice_in.py:subprocess']
+- [ ] Тармоқ/коннектор кутубхоналари ишлатилмаган; subprocess фақат llm.py да (LLM'га --tools "") → ['office_notify.py:urllib', 'ready_works.py:subprocess', 'ready_works.py:subprocess', 'telegram_api.py:urllib', 'telegram_api.py:urllib', 'telegram_api.py:urllib', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:subprocess', 'telegram_bot.py:urllib', 'voice_in.py:subprocess']
 - [x] Барча ёзувларда data_class='test'
 - [x] Барча журналларда ҳеш занжири бутун (ўзгартирилмаган)
 - [x] Барча статус ўтишлари рухсат этилган жадвалга мос (журнал қайта текшируви)
@@ -202,4 +202,4 @@
 ```
 
 
-Тест папкаси (сохта маълумот): runtime/run_20261218_074919/
+Тест папкаси (сохта маълумот): runtime/run_20261218_084027/
