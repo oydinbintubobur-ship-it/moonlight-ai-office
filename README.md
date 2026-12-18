@@ -10,6 +10,9 @@ https://github.com/oydinbintubobur-ship-it/moonlight-ai-office — шуни ўр
 
 > **Claude учун:** `CLAUDE.md` ни, кейин `SETUP.md` ни ўқи ва қадамларни ўзинг бажар (`python setup/bootstrap.py run`). Репо ҳали компьютерда бўлмаса: `git clone https://github.com/oydinbintubobur-ship-it/moonlight-ai-office ~/moonlight-ai-office`.
 
+## Ўқувчи учун
+Тўлиқ ўзбекча қўлланма: [`INSTALL.md`](INSTALL.md) · муаммолар: [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) · коннекторлар (ҳақиқий имкониятлар ва чекловлар): [`connectors/connectors.json`](connectors/connectors.json) · агентлар: [`agents/README.md`](agents/README.md).
+
 ## Нима ўрнатилади
 
 | Қисм | Нима қилади | Қандай |

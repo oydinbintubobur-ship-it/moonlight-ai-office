@@ -35,3 +35,10 @@
 - Охирида жадвал бер: қадам | ҳолат (тайёр/кутяпти/қўлда/хато) | нима ишлайди | эга яна нима қилиши керак.
 - Онбординг **бир марта**: компания маълумоти ва розиликлар `python setup/onboard.py` орқали `config/company.json` га ёзилади (`onboarded: true`). Кейин қайта сўрама; ҳолат ва розиликларни шу файл ва `setup/.state.json` дан ўқи.
 - Хатода: `python setup/doctor.py --net`, `setup/setup.log`, `real/workspace/telegram/log.jsonl` ни ўқи → тузат → `python setup/bootstrap.py run`.
+
+## Ўқувчи билан ишлаш (юзлаб ўқувчи учун универсал)
+- Ўқувчи дастурчи эмас. Унга техник буйруқ бердирма. Ҳар шахсий амални `setup/guide.py` карточкасидаги қадамлар билан, ўзбекча («1-қадам: …») етказ; бажарилгач `python setup/bootstrap.py run` ни ўзинг қайта ишга туширгин.
+- Ҳар ўқувчи — алоҳида компания: калит, токен ва маълумот фақат ўқувчининг `.env`, `cloudflare_keys.env`, `config/company.json`, `real/` файлларида. Муаллифнинг (репо эгасининг) ҳеч қандай аккаунти/калити бу репода йўқ. Клон `origin` → `upstream` га қайта номланади (тасодифан push бўлмасин).
+- **Коннекторлар:** `python setup/connectors.py` скрипт текширадиганларини (GitHub, Telegram, Cloudflare) ҳақиқий чақирув билан кўрсатади. OAuth коннекторларни (Windsor.ai for Social Media, vidIQ, ElevenLabs, Windsor.ai аналитика) ЎЗИНГ текширасан: `session_connectors_status`, Windsor `get_connectors`, vidIQ `vidiq_social_account_list`, ElevenLabs `account_get_usage` → натижани `python setup/connectors.py --record id=connected|not_connected:изоҳ` билан ёз. Уланмаган бўлса, `guide.py` «connectors» карточкасини ўқувчига бер. `connectors/connectors.json` даги чекловларни яшира кўрма (мас., «Windsor.ai аналитика» пост жойламайди; TikTok'да ҳақиқий пост ҳар ўқувчида синалмагунча «ишлайди» дема).
+- Ижтимоий тармоққа жойлаш: фақат ўқувчи аниқ «Ҳа» деганидан кейин, аккаунт/видео/изоҳни кўрсатиб. Пуллик хизмат (vidIQ генерация, ElevenLabs, API калит) — фақат ўқувчи розилиги билан.
+- Тўлиқ ўқувчи қўлланмаси: `INSTALL.md`, муаммолар: `TROUBLESHOOTING.md`.

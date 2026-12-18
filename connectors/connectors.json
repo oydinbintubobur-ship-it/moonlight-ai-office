@@ -1,0 +1,86 @@
+{
+  "_изоҳ": "Ҳар хизматнинг ҲАҚИҚИЙ имкониятлари. 'automatic' — скрипт ўзи текширади/уланади; 'claude_oauth' — ўқувчи Claude'да (Settings → Connectors) ёки /mcp орқали ФАҚАТ рухсат беради; 'student_key' — ўқувчи калитни файлга ўзи қўяди. Бу рўйхатда ўқувчи аккаунтлари ЙЎҚ — фақат имкониятлар.",
+  "version": 1,
+  "connectors": [
+    {
+      "id": "github", "name": "GitHub", "connect": "automatic",
+      "what": ["булут репоси яратиш", "Actions (рендер, назорат)", "маълумотни шифрлаб сақлаш"],
+      "not": [],
+      "student_does": ["`gh auth login -s workflow` (браузерда кириш)"],
+      "live_check": "gh auth status + API орқали логин; 'workflow' рухсати",
+      "cost": "бепул (ошкор репода Actions бепул)"
+    },
+    {
+      "id": "telegram", "name": "Telegram бот ва гуруҳ", "connect": "student_key",
+      "what": ["форум-гуруҳда топиклар (CEO, Marketing, Creator, Sales, IT, QA, Тайёр ишлар, Ҳисоботлар)", "матн ва овозли буйруқ", "тайёр MP4 юбориш"],
+      "not": ["Telegram КАНАЛ яратиб бўлмайди (Bot API рухсат бермайди): ўқувчи канални ўзи очиб, ботни администратор қилади — ихтиёрий", "гуруҳни ботнинг ўзи яратолмайди: ўқувчи форум-гуруҳ очиб ботни қўшади"],
+      "student_does": ["@BotFather'да бот яратиб токенни файлга қўйиш", "форум-гуруҳ очиш ва ботни администратор қилиш"],
+      "live_check": "getMe + гуруҳ/топиклар текшируви",
+      "cost": "бепул"
+    },
+    {
+      "id": "cloudflare", "name": "Cloudflare (Worker + D1)", "connect": "student_key",
+      "what": ["ҳар 5 дақиқада расписание", "шифрланган буйруқлар навбати", "веб-платформа (PWA)"],
+      "not": [],
+      "student_does": ["аккаунт очиш ва API токен яратиб файлга қўйиш"],
+      "live_check": "токен verify + /health",
+      "cost": "бепул тариф етарли"
+    },
+    {
+      "id": "instagram", "name": "Instagram", "connect": "claude_oauth",
+      "what": ["Reels/расм/карусель/stories жойлаш: Windsor.ai for Social Media коннектори (create_video_post ва ҳ.к.) ёки vidIQ нашр қилиш", "ўз изоҳларини бошқариш"],
+      "not": ["Telegram бот ЎЗИ жойламайди: жойлаш фақат ўқувчи тасдиғидан кейин Claude сессияси орқали", "Windsor.ai (аналитика) коннектори — пост жойламайди; пост учун «Windsor.ai for Social Media»", "Instagram профессионал (Business/Creator) аккаунт керак"],
+      "student_does": ["Windsor.ai'да Instagram аккаунтини OAuth орқали улаш (Claude → Connectors)"],
+      "live_check": "Claude: Windsor get_connectors → instagram.accounts бўш эмас; ёки vidIQ social_account_list canPublish=true",
+      "cost": "Windsor.ai/vidIQ тарифига боғлиқ (ўқувчи ўзи танлайди)"
+    },
+    {
+      "id": "facebook", "name": "Facebook Pages", "connect": "claude_oauth",
+      "what": ["Sahifa'га пост/Reels/story: Windsor.ai for Social Media (facebook_organic) ёки vidIQ (Facebook Pages)"],
+      "not": ["шахсий профилга жойлаб бўлмайди, фақат Sahifa", "Meta Ads коннектори — фақат реклама, органик пост учун эмас"],
+      "student_does": ["Sahifa'ни Windsor.ai ёки vidIQ орқали OAuth билан улаш"],
+      "live_check": "Claude: Windsor get_connectors → facebook_organic.accounts; ёки vidIQ FACEBOOK_PAGES",
+      "cost": "уланиш воситасининг тарифига боғлиқ"
+    },
+    {
+      "id": "youtube", "name": "YouTube", "connect": "claude_oauth",
+      "what": ["видео юклаш, тафсилотни ўзгартириш, изоҳлар (Windsor.ai for Social Media: youtube)", "аналитика, тадқиқот, нашр (vidIQ)"],
+      "not": ["YouTube Data API квотаси чекланган"],
+      "student_does": ["YouTube каналини vidIQ ёки Windsor.ai орқали OAuth билан улаш"],
+      "live_check": "Claude: vidIQ social_account_list → YOUTUBE canPublish=true",
+      "cost": "уланиш бепул; vidIQ AI-генерация кредит ҳисобидан (пуллик)"
+    },
+    {
+      "id": "tiktok", "name": "TikTok", "connect": "claude_oauth",
+      "what": ["видео нашри: Windsor.ai for Social Media (tiktok_organic.create_video_post) ёки vidIQ"],
+      "not": ["TikTok'нинг ўз қоидалари (аккаунт тури, ташқи иловалар учун чекловлар) туфайли нашр ҳолати чекланиши мумкин: ҳар бир ўқувчида ҲАҚИҚИЙ синаб кўрилмагунча «ишлайди» деб ҳисобланмайди", "автоматик уланиш ҳар қандай аккаунтда кафолатланмаган"],
+      "student_does": ["TikTok'ни Windsor.ai ёки vidIQ орқали OAuth билан улаш"],
+      "live_check": "Claude: Windsor get_connectors → tiktok_organic.accounts",
+      "cost": "уланиш воситасининг тарифига боғлиқ"
+    },
+    {
+      "id": "windsor_analytics", "name": "Windsor.ai (аналитика)", "connect": "claude_oauth",
+      "what": ["Instagram/Facebook/TikTok/YouTube статистикаси ва ҳисоботлар"],
+      "not": ["ПОСТ ЖОЙЛАМАЙДИ — бу алоҳида «Windsor.ai for Social Media» коннекторининг иши"],
+      "student_does": ["Claude → Connectors → Windsor.ai → кириш"],
+      "live_check": "Claude: session_connectors_status → Windsor.ai connected",
+      "cost": "Windsor.ai тарифи"
+    },
+    {
+      "id": "vidiq", "name": "vidIQ", "connect": "claude_oauth",
+      "what": ["YouTube/Instagram/TikTok тадқиқоти, аналитика", "уланган аккаунтларга нашр (canPublish=true бўлса)", "AI видео/овоз/расм генерацияси (кредит билан)"],
+      "not": ["автоматик уланиш чекланган: аккаунтларни ўқувчи OAuth билан ўзи улайди", "AI генерация ПУЛЛИК (кредит): ўқувчи рухсатисиз ишлатилмайди; тизимнинг стандарт видеоси бепул локал рендер"],
+      "student_does": ["Claude → Connectors → vidIQ → кириш; социал аккаунтларни улаш"],
+      "live_check": "Claude: vidiq_social_account_list",
+      "cost": "кредит/тариф (пуллик қисм)"
+    },
+    {
+      "id": "elevenlabs", "name": "ElevenLabs", "connect": "claude_oauth",
+      "what": ["юқори сифатли овоз (TTS), овоз клонлаш"],
+      "not": ["ПУЛЛИК (ойлик символ лимити): тизим стандарт ҳолда бепул локал овоздан фойдаланади; ElevenLabs фақат ўқувчи аниқ рухсати билан", "овоз слотлари тўлган бўлиши мумкин"],
+      "student_does": ["Claude → Connectors → ElevenLabs → кириш (ихтиёрий)"],
+      "live_check": "Claude: ElevenLabs account_get_usage (бепул сўров)",
+      "cost": "тарифга боғлиқ; бепул тарифда лимит кичик"
+    }
+  ]
+}

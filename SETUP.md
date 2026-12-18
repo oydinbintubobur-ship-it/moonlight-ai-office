@@ -30,6 +30,7 @@ python setup/bootstrap.py run --dry-run   # булут қадами: фақат 
 | 3 | `python`, `node`, `selftest` | `prompts/02_...`, `prompts/08_...` | ҳеч нарса |
 | 4 | `telegram` | `prompts/03_telegram.md` | @BotFather'да бот яратиб токенни файлга қўяди; форум-гуруҳ очиб ботни админ қилади |
 | 5 | агентлар ва панел | `prompts/04_agentlar_va_panel.md` | ҳеч нарса |
+| 5б | `connectors` | `connectors/`, `setup/connectors.py` | OAuth коннекторларга (Windsor, vidIQ, ElevenLabs) Claude'да кириб рухсат беради (ихтиёрий) |
 | 6 | `cloud` | `prompts/05_bulut_va_platforma.md` | GitHub/Cloudflare'га киради, 2 та токен яратиб файлга қўяди, 2 та розилик беради |
 | 7 | `qr` | `prompts/05_...` | телефон билан QR скан қилади |
 | 8 | `voice` | `prompts/06_ovoz.md` | ихтиёрий |

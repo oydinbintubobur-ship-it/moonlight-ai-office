@@ -37,6 +37,7 @@ def main(argv=None):
     ap.add_argument("--consent-public-repo", action="store_true")
     ap.add_argument("--consent-cloudflare", action="store_true")
     ap.add_argument("--consent-autostart", action="store_true")
+    ap.add_argument("--consent-install-deps", action="store_true")
     a = ap.parse_args(argv)
     c = load()
     if a.name:
@@ -50,6 +51,8 @@ def main(argv=None):
         cons["cloudflare_account_changes"] = True
     if a.consent_autostart:
         cons["autostart"] = True
+    if a.consent_install_deps:
+        cons["install_deps"] = True
     if not c.get("onboarded") and not (a.name and a.description):
         print("ХАТО: биринчи марта --name ва --description керак"); return 1
     c["onboarded"] = True

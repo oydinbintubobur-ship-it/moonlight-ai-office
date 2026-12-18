@@ -38,6 +38,19 @@ def s_diagnosis(ctx):
     import doctor
     rows, fixed = doctor.check(net=False, fix=True)
     bad = [r for r in rows if r["status"] == "fail"]
+    if bad:                                          # етишмаган дастурлар: фақат ўқувчи розилиги билан, расмий пакет менежери орқали
+        import install_deps
+        items = install_deps.plan()
+        cons = common.read_env_json(ROOT / "config" / "company.json").get("consents", {}) if hasattr(common, "read_env_json") else {}
+        if items and cons.get("install_deps"):
+            for t, st, note in install_deps.apply(items):
+                fixed.append("%s: %s" % (t, st))
+            rows, more = doctor.check(net=False, fix=True)
+            fixed += more
+            bad = [r for r in rows if r["status"] == "fail"]
+        elif items:
+            return "waiting_user", "етишмайди: %s. Розилик берилса автоматик ўрнатилади (python setup/onboard.py --consent-install-deps), ёки: %s" % (
+                ", ".join(i["tool"] for i in items), "; ".join(" ".join(i["cmd"]) for i in items if i["cmd"]))
     warn = [r for r in rows if r["status"] == "warn"]
     if bad:
         return "error", "; ".join("%s → %s" % (r["name"], r["fix"] or r["note"]) for r in bad)
@@ -96,6 +109,10 @@ def s_config(ctx):
     if not cf.exists():
         shutil.copy(ROOT / "cloudflare_keys.env.example", cf)
     common.ensure_real_workspace()
+    if (ROOT / ".git").exists() and shutil.which("git"):                      # клон ўқувчининг ўзиники: муаллиф репосига тасодифан push қилинмасин
+        rc0, url = sh(["git", "remote", "get-url", "origin"], cwd=str(ROOT))
+        if rc0 == 0 and "moonlight-ai-office" in url:
+            sh(["git", "remote", "rename", "origin", "upstream"], cwd=str(ROOT))
     e = common.read_env(env_p)
     gen = []
     if not e.get("STUDIO_PASSPHRASE"):
@@ -202,6 +219,21 @@ def c_autostart():
     return False
 
 
+def s_connectors(ctx):
+    import connectors
+    rows = connectors.report()
+    unchecked = [r["name"] for r in rows if r["status"] == "unchecked"]
+    ok = [r["name"] for r in rows if r["status"] == "connected"]
+    note = "уланган: %s" % (", ".join(ok) or "йўқ")
+    if unchecked:
+        note += "; Claude текшириши керак: %s (setup/connectors.py --record)" % ", ".join(unchecked)
+    return "done", note
+
+
+def c_connectors():
+    return False
+
+
 def s_voice(ctx):
     sys.path.insert(0, str(ROOT / "src"))
     from aico import voice_in
@@ -213,16 +245,17 @@ def c_voice():
     return False
 
 
-STEPS = [("diagnosis", "Авто-диагностика (дастурлар, аккаунтлар, рухсатлар)", s_diagnosis, c_diagnosis, True),
-         ("preflight", "Дастурлар (Python, Node, FFmpeg, git)", s_preflight, c_preflight, True),
-         ("config", ".env, конфиг, тасодифий сирлар", s_config, c_config, True),
+STEPS = [("config", ".env, конфиг, тасодифий сирлар", s_config, c_config, True),
          ("onboarding", "Бир марталик онбординг (компания маълумоти, розиликлар)", s_onboarding, c_onboarding, True),
+         ("diagnosis", "Авто-диагностика (дастурлар, аккаунтлар, рухсатлар)", s_diagnosis, c_diagnosis, True),
+         ("preflight", "Дастурлар (Python, Node, FFmpeg, git)", s_preflight, c_preflight, True),
          ("python", "Python код текшируви", s_python, c_python, True),
          ("node", "Node боғлиқликлари", s_node, c_node, True),
          ("selftest", "Автотестлар", s_selftest, c_selftest, False),
          ("telegram", "Telegram: бот, гуруҳ, топиклар", s_telegram, c_telegram, True),
          ("cloud", "Булут: GitHub + Cloudflare + веб-платформа", s_cloud, c_cloud, True),
          ("qr", "Телефонга QR билан кириш", s_qr, c_qr, True),
+         ("connectors", "Коннекторлар (ҳақиқий ҳолат)", s_connectors, c_connectors, False),
          ("voice", "Овозли бошқарув (локал, бепул)", s_voice, c_voice, False),
          ("autostart", "Компьютер ёқилганда автоюргизиш", s_autostart, c_autostart, False)]
 
@@ -249,11 +282,16 @@ def run(only=None, force=False, dry=False, wait=0):
         common.log("%s: %s %s" % (name, status, note))
         icon = {"done": "✔", "waiting_user": "⏸", "manual": "ℹ", "error": "✖", "skipped": "↷", "planned": "📝"}.get(status, "?")
         print("  %s %s — %s" % (icon, status, common.redact(note)))
+        if status in ("waiting_user", "manual"):
+            import guide
+            c = guide.card(name)
+            if c:
+                print("  ЎҚУВЧИ УЧУН ҚАДАМЛАР (Claude шуларни ўзбекча, шундай етказади):\n" + c)
         if status == "waiting_user":
             return 3
         if status == "error":
             rc = 1
-            if name in ("preflight", "config", "node"):      # қолганлари шунга боғлиқ
+            if name in ("preflight", "config", "node", "diagnosis"):      # қолганлари шунга боғлиқ
                 return 1
     return rc
 

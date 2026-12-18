@@ -128,11 +128,11 @@ class T(unittest.TestCase):
         env = (d / ".env").read_text(encoding="utf-8")
         self.assertIn("TELEGRAM_GROUP_ID=-100123", env); self.assertIn("TELEGRAM_OWNER_USER_ID=777", env)
         st = json.loads((d / "real" / "workspace" / "telegram" / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready"})
-        self.assertEqual(sorted(FakeTelegram.topics), ["Creator", "Direktor", "IT", "Marketing", "QA", "Sales", "Tayyor ishlar"])
+        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready", "reports"})
+        self.assertEqual(sorted(FakeTelegram.topics), ["Creator", "Direktor", "Hisobotlar", "IT", "Marketing", "QA", "Sales", "Tayyor ishlar"])
         # 3) қайта ишга туширилса, янги топик яратилмайди
         rc, out = run_py(SETUP / "telegram_setup.py", d, env=e)
-        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 7)
+        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 8)
         self.assertNotIn(tok, out)
         # REAL панел иш папкаси Telegram ҳолатидан кейин ҳам рад этилмаслиги керак (sandbox_guard ҳимояси юмшатилмайди)
         code = ("import sys; sys.path.insert(0, %r); from aico import core; from aico.storage import Store; Store(%r); print('OK')"
@@ -239,6 +239,108 @@ class DiagnosisOnboardingOps(unittest.TestCase):
             self.assertIn(t, c["telegram_topics"])
         import telegram_setup
         self.assertEqual((telegram_setup.AGENT_OF["it"], telegram_setup.AGENT_OF["qa"], telegram_setup.AGENT_OF["tayyor ishlar"]), ("it", "qa", "ready"))
+
+
+class UniversalInstaller(unittest.TestCase):
+    def test_connector_registry_is_honest_and_complete(self):
+        reg = json.loads((REPO / "connectors" / "connectors.json").read_text(encoding="utf-8"))["connectors"]
+        ids = {c["id"] for c in reg}
+        for need in ("github", "telegram", "cloudflare", "instagram", "facebook", "youtube", "tiktok", "windsor_analytics", "vidiq", "elevenlabs"):
+            self.assertIn(need, ids)
+        by = {c["id"]: c for c in reg}
+        self.assertIn("ПОСТ ЖОЙЛАМАЙДИ", " ".join(by["windsor_analytics"]["not"]))          # аналитика ≠ нашр коннектори
+        self.assertIn("ПУЛЛИК", " ".join(by["elevenlabs"]["not"]))
+        self.assertTrue(by["tiktok"]["not"] and by["vidiq"]["not"])                          # чекловлар яширилмаган
+        for c in reg:
+            for k in ("name", "connect", "what", "not", "student_does", "live_check", "cost"):
+                self.assertIn(k, c, c["id"])
+            self.assertIn(c["connect"], ("automatic", "claude_oauth", "student_key"))
+        # ҳеч қандай шахсий аккаунт йўқ
+        self.assertNotRegex(json.dumps(reg, ensure_ascii=False), r"moonlight_ai__|oydinbintubobur|@moonlight")
+
+    def test_unchecked_connectors_are_never_reported_connected(self):
+        d = sandbox()
+        rc, out = run_py(SETUP / "connectors.py", d, "--json")
+        rows = {r["id"]: r for r in json.loads(out.strip().splitlines()[-1])}
+        for i in ("instagram", "facebook", "youtube", "tiktok", "vidiq", "elevenlabs", "windsor_analytics"):
+            self.assertEqual(rows[i]["status"], "unchecked", i)                             # далил (--record) йўқ → уланган эмас
+        self.assertNotEqual(rows["telegram"]["status"], "connected")                         # токен йўқ
+        rc, out = run_py(SETUP / "connectors.py", d, "--record", "instagram=connected:тест")
+        rc, out = run_py(SETUP / "connectors.py", d, "--json")
+        rows = {r["id"]: r for r in json.loads(out.strip().splitlines()[-1])}
+        self.assertEqual(rows["instagram"]["status"], "connected")
+        self.assertIn("Claude текширди", rows["instagram"]["source"])
+
+    def test_install_deps_plan_uses_official_package_managers_only(self):
+        import install_deps as idp
+        os.environ["MOONLIGHT_FAKE_MISSING"] = "node,ffmpeg,git"
+        try:
+            items = idp.plan()
+            ids = {i["tool"]: i["cmd"] for i in items}
+            if idp.platform_kind() == "windows" and shutil.which("winget"):
+                self.assertIn("OpenJS.NodeJS.LTS", ids["node"]); self.assertIn("Gyan.FFmpeg", ids["ffmpeg"]); self.assertIn("Git.Git", ids["git"])
+            for c in ids.values():
+                if c:
+                    self.assertIn(c[0], ("winget", "brew", "sudo"))
+                    self.assertNotIn("|", " ".join(c))                                        # curl|sh, irm|iex йўқ
+            calls = []
+            res = idp.apply([i for i in items if i["cmd"] and not i.get("manual")], runner=lambda c: calls.append(c) or 0)
+            self.assertEqual(len(calls), len([i for i in items if i["cmd"] and not i.get("manual")]))
+            self.assertTrue(all(r[1] == "ok" for r in res))
+            self.assertEqual(idp.command_for("node", "linux")[0], "sudo")                     # Linux: скрипт ўзи ишга туширмайди
+            self.assertTrue([i for i in [{"cmd": idp.command_for("node", "linux"), "manual": True}] if i["manual"]])
+        finally:
+            os.environ.pop("MOONLIGHT_FAKE_MISSING", None)
+
+    def test_student_guide_cards_exist_for_every_personal_step(self):
+        import guide
+        for step in ("onboarding", "telegram", "cloud", "qr", "connectors", "autostart"):
+            c = guide.card(step)
+            self.assertTrue(c and "қадам" in c.lower() or step == "onboarding", step)
+        self.assertIn("@BotFather", guide.card("telegram"))
+        self.assertIn("QR", guide.card("qr"))
+
+    def test_two_students_are_fully_isolated(self):
+        a, b = sandbox(), sandbox()
+        for d, name in ((a, "Нилуфар"), (b, "Жасур")):
+            rc, out = run_py(SETUP / "bootstrap.py", d, "run", "--only", "config")
+            self.assertEqual(rc, 0, out)
+            rc, out = run_py(SETUP / "onboard.py", d, "--name", name, "--description", "тест")
+            self.assertEqual(rc, 0, out)
+        ea, eb = (common_read(a / ".env"), common_read(b / ".env"))
+        for k in ("STUDIO_PASSPHRASE", "SCHEDULER_STATUS_TOKEN", "SCHEDULER_PULL_TOKEN", "SCHEDULER_SESSION_SECRET"):
+            self.assertTrue(ea[k] and eb[k] and ea[k] != eb[k], k)                            # ҳар ўқувчида ўз тасодифий сирлари
+        ca = json.loads((a / "config" / "company.json").read_text(encoding="utf-8"))
+        cb = json.loads((b / "config" / "company.json").read_text(encoding="utf-8"))
+        self.assertEqual((ca["company_name"], cb["company_name"]), ("Нилуфар", "Жасур"))
+        # бири иккинчисининг папкасига ёзмайди
+        self.assertFalse(set(os.listdir(a)) ^ set(os.listdir(b)))
+        for tokfile in (a / ".env", b / ".env"):
+            self.assertNotIn(ea["STUDIO_PASSPHRASE"] if tokfile == b / ".env" else eb["STUDIO_PASSPHRASE"], tokfile.read_text(encoding="utf-8"))
+
+    def test_clone_remote_is_renamed_to_upstream(self):
+        d = sandbox()
+        subprocess.run(["git", "init", "-q"], cwd=str(d), check=True)
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/someone/moonlight-ai-office.git"], cwd=str(d), check=True)
+        rc, out = run_py(SETUP / "bootstrap.py", d, "run", "--only", "config")
+        self.assertEqual(rc, 0, out)
+        r = subprocess.run(["git", "remote"], cwd=str(d), capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ["upstream"])                                      # origin йўқ: муаллиф репосига тасодифан push бўлмайди
+
+    def test_no_author_accounts_in_tracked_files(self):
+        bad = []
+        for p in SecretScan().candidates():
+            if p.is_file() and p.suffix in (".py", ".json", ".md", ".js", ".toml", ".yml", ".mjs", ".html") and p.name != "test_setup.py" and "reports" not in p.parts:
+                t = p.read_text(encoding="utf-8", errors="ignore")
+                for needle in ("moonlight_ai__", "9288971177", "1005671574164", "aikompaniya_bot", "17841419656439359"):
+                    if needle in t:
+                        bad.append("%s:%s" % (p.relative_to(REPO), needle))
+        self.assertEqual(bad, [])
+
+
+def common_read(p):
+    import common
+    return common.read_env(p)
 
 
 class SecretScan(unittest.TestCase):

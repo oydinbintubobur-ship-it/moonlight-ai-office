@@ -72,6 +72,19 @@ class Notifier:
         return res["result"]
 
     def on_done(self, task):
+        """Натижани юборади, кейин «Hisobotlar» топигига бир қатор ҳисобот қўшади (топик йўқ бўлса — ўтказиб юборади)."""
+        try:
+            return self._deliver(task)
+        finally:
+            rep = topic_of("reports")
+            if rep:
+                try:
+                    self.text("%s %s · %s · %s" % ("✅" if task["status"] == "done" else "❌", task["id"], task.get("intent") or "?",
+                                                  (task.get("topic") or task.get("text") or "")[:90]), rep)
+                except Exception:
+                    pass
+
+    def _deliver(self, task):
         """Office вазифаси тугагач чақирилади. Хато бўлса вазифа ҳолатига тегмайди (чақирувчи ушлайди)."""
         thread = (task.get("meta") or {}).get("thread") or topic_of("ceo")
         tid = task["id"]

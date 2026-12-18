@@ -113,3 +113,11 @@ def ensure_real_workspace():
     if not m.exists():
         m.write_text("REAL ИШ ПАПКАСИ. Ҳақиқий бизнес ҳолати. Автоматик тозаланмайди ва ўчирилмайди.\n", encoding="utf-8")
     return ws
+
+
+def read_env_json(path):
+    import json
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return {}

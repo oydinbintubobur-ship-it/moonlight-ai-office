@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 from aico.telegram_api import Telegram, TelegramError  # noqa: E402
 
-AGENT_OF = {"direktor": "ceo", "marketing": "marketing", "creator": "creator", "sales": "sales", "it": "it", "qa": "qa", "tayyor ishlar": "ready"}
+AGENT_OF = {"direktor": "ceo", "marketing": "marketing", "creator": "creator", "sales": "sales", "it": "it", "qa": "qa", "tayyor ishlar": "ready", "hisobotlar": "reports"}
 
 
 def _tg():
@@ -95,7 +95,7 @@ def run(names, wait_s=0):
                 names = json.loads((common.ROOT / "config" / "company.json").read_text(encoding="utf-8")).get("telegram_topics")
             except Exception:
                 names = None
-        names = names or ["Direktor", "Marketing", "Creator", "Sales", "IT", "QA", "Tayyor ishlar"]
+        names = names or ["Direktor", "Marketing", "Creator", "Sales", "IT", "QA", "Tayyor ishlar", "Hisobotlar"]
         made = create_topics(tg, int(env["TELEGRAM_GROUP_ID"]), names)
         return "done", "бот @%s, топиклар яратилди: %s" % (me.get("username"), ", ".join(made) or "аввалдан бор")
     except TelegramError as e:
