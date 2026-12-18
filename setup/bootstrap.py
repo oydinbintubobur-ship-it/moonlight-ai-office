@@ -67,6 +67,7 @@ def s_config(ctx):
     cf = ROOT / "cloudflare_keys.env"
     if not cf.exists():
         shutil.copy(ROOT / "cloudflare_keys.env.example", cf)
+    common.ensure_real_workspace()
     e = common.read_env(env_p)
     gen = []
     if not e.get("STUDIO_PASSPHRASE"):
@@ -79,7 +80,7 @@ def s_config(ctx):
 
 def c_config():
     e = common.read_env(ROOT / ".env")
-    return (ROOT / "config" / "company.json").exists() and all(e.get(k) for k in ("STUDIO_PASSPHRASE", "SCHEDULER_PULL_TOKEN", "SCHEDULER_STATUS_TOKEN", "SCHEDULER_SESSION_SECRET"))
+    return (ROOT / "real" / "workspace" / "REAL_WORKSPACE.txt").exists() and (ROOT / "config" / "company.json").exists() and all(e.get(k) for k in ("STUDIO_PASSPHRASE", "SCHEDULER_PULL_TOKEN", "SCHEDULER_STATUS_TOKEN", "SCHEDULER_SESSION_SECRET"))
 
 
 def s_python(ctx):
@@ -203,9 +204,11 @@ def run(only=None, force=False, dry=False, wait=0):
             status, note = fn(ctx)
         except Exception as e:
             status, note = "error", "%s: %s" % (type(e).__name__, e)
+        if dry and name == "cloud" and status == "done":
+            status = "planned"                              # dry-run «тайёр» ҳисобланмайди: ҳақиқий деплой алоҳида
         st.set(name, status, note)
         common.log("%s: %s %s" % (name, status, note))
-        icon = {"done": "✔", "waiting_user": "⏸", "manual": "ℹ", "error": "✖", "skipped": "↷"}.get(status, "?")
+        icon = {"done": "✔", "waiting_user": "⏸", "manual": "ℹ", "error": "✖", "skipped": "↷", "planned": "📝"}.get(status, "?")
         print("  %s %s — %s" % (icon, status, common.redact(note)))
         if status == "waiting_user":
             return 3

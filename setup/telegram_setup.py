@@ -49,6 +49,7 @@ def discover(tg, env, wait_s=0):
 
 
 def create_topics(tg, gid, names):
+    common.ensure_real_workspace()
     state_p = common.ROOT / "real" / "workspace" / "telegram" / "state.json"
     state_p.parent.mkdir(parents=True, exist_ok=True)
     try:

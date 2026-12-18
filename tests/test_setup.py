@@ -98,6 +98,7 @@ class T(unittest.TestCase):
         self.assertIn("ўтказилди", out)                                  # қайта бошлаганда тайёр қадам ўтказилади
         self.assertEqual((d / ".env").read_text(encoding="utf-8"), env1)  # сирлар ўзгармади
         self.assertTrue((d / "cloudflare_keys.env").exists() and (d / "config" / "company.json").exists())
+        self.assertTrue((d / "real" / "workspace" / "REAL_WORKSPACE.txt").exists())
         rc, out = run_py(SETUP / "bootstrap.py", d, "status")
         self.assertIn("config", out)
 
@@ -133,6 +134,11 @@ class T(unittest.TestCase):
         rc, out = run_py(SETUP / "telegram_setup.py", d, env=e)
         self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 4)
         self.assertNotIn(tok, out)
+        # REAL панел иш папкаси Telegram ҳолатидан кейин ҳам рад этилмаслиги керак (sandbox_guard ҳимояси юмшатилмайди)
+        code = ("import sys; sys.path.insert(0, %r); from aico import core; from aico.storage import Store; Store(%r); print('OK')"
+                % (str(REPO / "src"), str(d / "real" / "workspace")))
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, AICO_MODE="real", PYTHONUTF8="1"))
+        self.assertIn("OK", r.stdout + r.stderr)
         # 4) бир нечта одам ёзган гуруҳда эгани тахмин қилмайди
         FakeTelegram.multi = True
         d2 = sandbox(); run_py(SETUP / "bootstrap.py", d2, "run", "--only", "config")

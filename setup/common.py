@@ -102,3 +102,14 @@ class State:
         self.d = {"steps": {}}
         if self.path.exists():
             self.path.unlink()
+
+
+def ensure_real_workspace():
+    """real/workspace белгисини ЭНГ БИРИНЧИ яратади: акс ҳолда бирор модул (Telegram ҳолати, Creator) папкага олдин ёзиб қўйса,
+    панелнинг саҳифа-ҳимояси (sandbox_guard) «белгисиз папка» деб ишлашни рад этади. Ҳимоя юмшатилмайди."""
+    ws = ROOT / "real" / "workspace"
+    ws.mkdir(parents=True, exist_ok=True)
+    m = ws / "REAL_WORKSPACE.txt"
+    if not m.exists():
+        m.write_text("REAL ИШ ПАПКАСИ. Ҳақиқий бизнес ҳолати. Автоматик тозаланмайди ва ўчирилмайди.\n", encoding="utf-8")
+    return ws
