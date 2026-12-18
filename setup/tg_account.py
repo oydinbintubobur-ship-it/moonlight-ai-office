@@ -306,6 +306,11 @@ def serve(flow, wait_s=900, open_browser=True, port=0):
     srv = HTTPServer(("127.0.0.1", port), H)
     url = "http://127.0.0.1:%d/%s" % (srv.server_port, token)
     print("Хавфсиз кириш ойнаси (фақат шу компьютерда): " + url, flush=True)
+    try:                                                # Claude/бошқа жараён ойнани очиб бера олсин (фақат локал файл, 127.0.0.1)
+        SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+        (SECRETS_DIR / ".login_url").write_text(url, encoding="utf-8")
+    except Exception:
+        pass
     if open_browser:
         try:
             import webbrowser; webbrowser.open(url)
@@ -316,6 +321,10 @@ def serve(flow, wait_s=900, open_browser=True, port=0):
     while not flow.done and time.time() < end:
         srv.handle_request()
     srv.server_close()
+    try:
+        (SECRETS_DIR / ".login_url").unlink()
+    except Exception:
+        pass
     return flow.done
 
 
