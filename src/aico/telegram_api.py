@@ -38,6 +38,7 @@ class Telegram:
         self._token = env.get("TELEGRAM_BOT_TOKEN", "")
         self.group_id = env.get("TELEGRAM_GROUP_ID", "")
         self.owner_id = env.get("TELEGRAM_OWNER_USER_ID", "")
+        self.channel_id = env.get("TELEGRAM_CHANNEL_ID", "")          # ихтиёрий: ўқувчининг ўз канали (пост фақат тасдиқдан кейин)
         self.base = (env.get("TELEGRAM_API_BASE") or os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org").rstrip("/")   # синов учун алмаштирилади
         if not self._token:
             raise TelegramError("TELEGRAM_BOT_TOKEN .env да йўқ ёки бўш")

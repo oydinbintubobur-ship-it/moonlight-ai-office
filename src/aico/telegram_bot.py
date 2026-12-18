@@ -614,7 +614,7 @@ class MoonBot:
             self._vlock.release()
 
     def video_callback(self, cb, data):
-        kind, tid, ver = (data.split(":") + ["", ""])[:3]
+        kind, tid, ver, extra = (data.split(":") + ["", "", ""])[:4]
         thread = (cb.get("message") or {}).get("message_thread_id")
         self.reload_keys("videos", "pending_feedback")
         vids = self.state.get("videos", {})
@@ -623,6 +623,34 @@ class MoonBot:
             return self.send("Бу тугма эски версияга тегишли (v%s). Янги видеодаги тугмани ишлатинг." % ver, thread)
         with open(os.path.join(STATE_DIR, "decisions.jsonl"), "a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": _now(), "decision": data}, ensure_ascii=False) + "\n")
+        if kind == "vch":                       # 1-босқич: канал номи ва изоҳни кўрсатиб, ИККИНЧИ марта тасдиқ сўраш
+            ch = self.tg.channel_id
+            if not ch:
+                return self.send("Канал уланмаган (TELEGRAM_CHANNEL_ID бўш).", thread)
+            try:
+                title = self.tg.call("getChat", {"chat_id": int(ch)}).get("title", "?")
+            except TelegramError as e:
+                return self.send("Каналга киролмадим: %s. Бот каналда администратор (пост ҳуқуқи билан) бўлиши керак." % str(e)[:120], thread)
+            mid = (cb.get("message") or {}).get("message_id")
+            btn = [[{"text": "✅ Ҳа, каналга жойла", "callback_data": "vcy:%s:%s:%s" % (tid, ver, mid)}],
+                   [{"text": "❌ Йўқ", "callback_data": "vcn:%s:%s" % (tid, ver)}]]
+            return self.send("📣 «%s» каналига АЙНАН шу видео жойлансинми?\nВидео: %s v%s\nИзоҳ: %s\nЖойлангач қайтариб бўлмайди (каналдаги обуначилар кўради)." % (
+                title, tid, ver, (rec["plan"].get("caption") or "")[:200]), thread, btn)
+        if kind == "vcn":
+            return self.send("Каналга жойланмади.", thread)
+        if kind == "vcy":                       # 2-босқич: фақат шундан кейин жойланади; эга ва тугма версияси текширилган
+            ch, mid = self.tg.channel_id, extra
+            if not ch or not mid:
+                return self.send("Канал ёки хабар аниқланмади — жойланмади.", thread)
+            cap = ((rec["plan"].get("caption") or "") + "\n\n" + " ".join(rec["plan"].get("hashtags") or []))[:1000]
+            try:
+                self.tg.call("copyMessage", {"chat_id": int(ch), "from_chat_id": self.group, "message_id": int(mid), "caption": cap})
+            except TelegramError as e:
+                return self.send("❌ Каналга жойлаб бўлмади: %s" % str(e)[:160], thread)
+            rec["channel_posted"] = _now()
+            self.save_keys('videos', 'pending_feedback')
+            self.log("channel_post", id=tid, version=ver)
+            return self.send("✅ %s v%s каналга жойланди." % (tid, ver), thread)
         if kind == "vok":
             rec["status"] = "approved_for_instagram"
             self.save_keys('videos', 'pending_feedback')
@@ -663,7 +691,7 @@ class MoonBot:
         if cb.get("from", {}).get("id") != self.owner:
             return
         data = cb.get("data", "")
-        if data[:4] in ("vok:", "vrw:", "vno:"):
+        if data[:4] in ("vok:", "vrw:", "vno:", "vch:", "vcy:", "vcn:"):
             self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қабул қилинди"})
             return self.video_callback(cb, data)
         self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қарор ёзилди"})

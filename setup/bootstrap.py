@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -170,9 +171,40 @@ def c_selftest():
     return True
 
 
+def _launch_login_window():
+    """Хавфсиз локал кириш ойнасини алоҳида жараёнда очади (15 дақиқа очиқ туради). Бир вақтда биттадан."""
+    lock = ROOT / "real" / "secrets" / ".login_started"
+    if os.environ.get("MOONLIGHT_NO_LAUNCH"):
+        return False
+    if lock.exists() and time.time() - lock.stat().st_mtime < 900:
+        return False
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(str(time.time()), encoding="utf-8")
+    kw = {"creationflags": 0x00000008 | 0x00000200} if sys.platform == "win32" else {"start_new_session": True}
+    subprocess.Popen([sys.executable, str(ROOT / "setup" / "tg_account.py"), "login"], cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    return True
+
+
 def s_telegram(ctx):
     import telegram_setup
-    return telegram_setup.run(None, wait_s=ctx.get("wait", 0))
+    import tg_account
+    env = common.all_env()
+    if not env.get("TELEGRAM_BOT_TOKEN"):                 # нолдан: ўқувчи аккаунти орқали канал+гуруҳ+бот яратилади
+        if not tg_account.has_session() or not env.get("TELEGRAM_API_ID"):
+            _launch_login_window()
+            return "waiting_user", ("Telegram'га хавфсиз кириш ойнаси очилган (браузерда; ёпилган бўлса: python setup/tg_account.py login). "
+                                    "Киргач «бўлди» денг — канал, гуруҳ, бот ва топикларни ўзим яратаман.")
+        rc = tg_account.cmd_provision()
+        if rc != 0:
+            return "waiting_user", "Telegram аккаунт сессияси ёки яратиш тугамади (python setup/tg_account.py login / provision)"
+    s, n = telegram_setup.run(None, wait_s=ctx.get("wait", 0))
+    if s == "done":
+        res = telegram_setup.verify()
+        bad = [x for x in res if not x[1] and x[0] != "канал"]
+        if bad:
+            return "error", "ҳақиқий текширув ўтмади: " + "; ".join("%s — %s" % (a, c) for a, b, c in bad)[:300]
+        n += "; ҳақиқий текширув: %d/%d ўтди" % (len([x for x in res if x[1]]), len(res))
+    return s, n
 
 
 def c_telegram():
@@ -252,7 +284,7 @@ STEPS = [("config", ".env, конфиг, тасодифий сирлар", s_con
          ("python", "Python код текшируви", s_python, c_python, True),
          ("node", "Node боғлиқликлари", s_node, c_node, True),
          ("selftest", "Автотестлар", s_selftest, c_selftest, False),
-         ("telegram", "Telegram: бот, гуруҳ, топиклар", s_telegram, c_telegram, True),
+         ("telegram", "Telegram: канал, форум-гуруҳ, бот, топиклар", s_telegram, c_telegram, True),
          ("cloud", "Булут: GitHub + Cloudflare + веб-платформа", s_cloud, c_cloud, True),
          ("qr", "Телефонга QR билан кириш", s_qr, c_qr, True),
          ("connectors", "Коннекторлар (ҳақиқий ҳолат)", s_connectors, c_connectors, False),

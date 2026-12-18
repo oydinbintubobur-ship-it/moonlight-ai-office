@@ -6,7 +6,9 @@
 |-------|--------|------|
 | `diagnosis: етишмайди: node, ffmpeg…` | дастур ўрнатилмаган | онбордингда «автоматик ўрнатилсин» = ҳа; ёки `python setup/install_deps.py --apply` (Windows: winget; Mac: Homebrew; Linux: sudo керак — Claude буйруқни кўрсатади) |
 | `Режим белгиси (REAL_WORKSPACE.txt) йўқ` | иш папкаси белгиси йўқ | `python setup/doctor.py --fix` |
-| `telegram: TELEGRAM_BOT_TOKEN бўш` | токен қўйилмаган | `.env` да TELEGRAM_BOT_TOKEN= дан кейин BotFather токенини ёпиштиринг |
+| `telegram: ... хавфсиз кириш ойнаси` | Telegram аккаунтига ҳали кирилмаган | Claude'га «ойнани қайта оч» денг (`python setup/tg_account.py login`); api_id/api_hash — my.telegram.org → API development tools |
+| BotFather «too many attempts» | бот яратиш лимити | 1 соат кутинг; бўлмаса қўлда: BotFather'да /newbot, токенни `.env` га қўйинг (қўлда режим) |
+| Канал/гуруҳ яратилмади, FLOOD_WAIT | Telegram янги аккаунтга лимит қўйди | кутинг (Claude вақтни кўрсатади) ва «давом эт» денг: яратилганлари қайта яратилмайди |
 | `telegram: гуруҳ топилмади` | ботга гуруҳда хабар ёзилмаган | гуруҳга бирор хабар ёзинг; ботни администратор қилинг; «Topics» ёқилганини текширинг |
 | `GitHub 'workflow' рухсати йўқ` | `gh` токенида workflow рухсати йўқ | `gh auth refresh -s workflow` (браузерда тасдиқланг) |
 | `cloud: consents…` | ошкор репо/Cloudflare розилиги берилмаган | `python setup/onboard.py --consent-public-repo --consent-cloudflare` (фақат рози бўлсангиз) |

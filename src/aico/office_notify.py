@@ -100,6 +100,8 @@ class Notifier:
                 btn = [[{"text": "✅ Маъқул", "callback_data": "vok:%s:%s" % (tid, v["version"])}],
                        [{"text": "🔄 Қайта ишла", "callback_data": "vrw:%s:%s" % (tid, v["version"])}],
                        [{"text": "❌ Рад этаман", "callback_data": "vno:%s:%s" % (tid, v["version"])}]]
+                if self.tg.channel_id:
+                    btn.insert(1, [{"text": "📣 Каналга жойлаш (тасдиқ сўралади)", "callback_data": "vch:%s:%s" % (tid, v["version"])}])
                 self.video(v["path"], cap, ready, btn)
                 if thread and thread != ready:
                     self.text("✅ %s: CEO → Marketing → Creator тугади. Видео «Tayyor ishlar» топигида (тасдиқ кутяпти)." % tid, thread)

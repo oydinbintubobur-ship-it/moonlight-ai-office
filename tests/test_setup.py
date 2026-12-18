@@ -2,6 +2,8 @@
 """Ўрнатиш тизими тестлари: сирлар, қайта бошлаш, Telegram (сохта сервер), булут режаси, QR, овоз, махфийлик сканери.
 Ҳақиқий хизматга уланмайди, пул сарфламайди."""
 import hashlib
+import io
+import time
 import base64
 import json
 import os
@@ -128,11 +130,11 @@ class T(unittest.TestCase):
         env = (d / ".env").read_text(encoding="utf-8")
         self.assertIn("TELEGRAM_GROUP_ID=-100123", env); self.assertIn("TELEGRAM_OWNER_USER_ID=777", env)
         st = json.loads((d / "real" / "workspace" / "telegram" / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready", "reports"})
-        self.assertEqual(sorted(FakeTelegram.topics), ["Creator", "Direktor", "Hisobotlar", "IT", "Marketing", "QA", "Sales", "Tayyor ishlar"])
+        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready", "reports", "rules"})
+        self.assertEqual(sorted(FakeTelegram.topics), sorted(["AI CEO — Директор", "Marketing", "Creator", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"]))
         # 3) қайта ишга туширилса, янги топик яратилмайди
         rc, out = run_py(SETUP / "telegram_setup.py", d, env=e)
-        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 8)
+        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 9)
         self.assertNotIn(tok, out)
         # REAL панел иш папкаси Telegram ҳолатидан кейин ҳам рад этилмаслиги керак (sandbox_guard ҳимояси юмшатилмайди)
         code = ("import sys; sys.path.insert(0, %r); from aico import core; from aico.storage import Store; Store(%r); print('OK')"
@@ -234,10 +236,9 @@ class DiagnosisOnboardingOps(unittest.TestCase):
         self.assertNotRegex(rep, r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
 
     def test_telegram_topics_include_it_qa_ready(self):
-        c = json.loads((REPO / "config" / "company.example.json").read_text(encoding="utf-8"))
-        for t in ("IT", "QA", "Tayyor ishlar"):
-            self.assertIn(t, c["telegram_topics"])
         import telegram_setup
+        want = {"AI CEO — Директор", "Marketing", "Creator", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"}
+        self.assertEqual({t for t, a in telegram_setup.TOPICS}, want)
         self.assertEqual((telegram_setup.AGENT_OF["it"], telegram_setup.AGENT_OF["qa"], telegram_setup.AGENT_OF["tayyor ishlar"]), ("it", "qa", "ready"))
 
 
@@ -297,7 +298,7 @@ class UniversalInstaller(unittest.TestCase):
         for step in ("onboarding", "telegram", "cloud", "qr", "connectors", "autostart"):
             c = guide.card(step)
             self.assertTrue(c and "қадам" in c.lower() or step == "onboarding", step)
-        self.assertIn("@BotFather", guide.card("telegram"))
+        self.assertIn("my.telegram.org", guide.card("telegram")); self.assertIn("@BotFather", guide.card("telegram_manual"))
         self.assertIn("QR", guide.card("qr"))
 
     def test_two_students_are_fully_isolated(self):
@@ -336,6 +337,229 @@ class UniversalInstaller(unittest.TestCase):
                     if needle in t:
                         bad.append("%s:%s" % (p.relative_to(REPO), needle))
         self.assertEqual(bad, [])
+
+
+class FakeTG:
+    """Bot API'нинг хотирадаги нусхаси (тармоқсиз): топиклар, хабарлар, қадаш, copyMessage."""
+    def __init__(self, admin=True, forum=True):
+        self.topics, self.sent, self.pinned, self.copied, self.admin, self.forum = {}, [], [], [], admin, forum
+        self.group_id, self.owner_id, self.channel_id = "-100555", "42", "-100777"
+
+    def call(self, m, p=None, timeout=0):
+        p = p or {}
+        if m == "getMe": return {"id": 9, "username": "x_bot"}
+        if m == "createForumTopic":
+            i = 10 + len(self.topics); self.topics[i] = p["name"]; return {"message_thread_id": i}
+        if m == "sendMessage":
+            self.sent.append(p); return {"message_id": 500 + len(self.sent)}
+        if m == "pinChatMessage": self.pinned.append(p["message_id"]); return True
+        if m == "getChat": return {"title": "T", "type": "supergroup" if int(p["chat_id"]) == -100555 else "channel", "is_forum": self.forum}
+        if m == "getChatMember": return {"status": "administrator" if self.admin else "member", "can_manage_topics": self.admin, "can_post_messages": self.admin}
+        if m == "editForumTopic":
+            from aico.telegram_api import TelegramError
+            if int(p["message_thread_id"]) in self.topics: raise TelegramError("editForumTopic: Bad Request: TOPIC_NOT_MODIFIED")
+            raise TelegramError("editForumTopic: Bad Request: TOPIC_ID_INVALID")
+        if m == "getWebhookInfo": return {"url": ""}
+        if m == "copyMessage": self.copied.append(p); return {"message_id": 1}
+        return {}
+
+
+class FakeAdapter:
+    def __init__(self, fail_at=None):
+        self.calls, self.fail_at = [], fail_at
+        self.token = "7%09d:AAH%s" % (123456789, "x" * 32)
+
+    def _do(self, n):
+        if self.fail_at == n:
+            self.fail_at = None; raise RuntimeError("тармоқ узилди (%s)" % n)
+        self.calls.append(n)
+
+    def me_id(self): self._do("me"); return 4242
+    def create_channel(self, t, a): self._do("channel"); self.ch_title = t; return -1002001
+    def create_forum(self, t, a): self._do("forum"); self.gr_title = t; return -1002002
+    def new_bot(self, name, username): self._do("bot"); self.bot_name = (name, username); return username, self.token
+    def add_bot(self, cid, u, channel): self._do("admin_channel" if channel else "admin_group")
+    def link_discussion(self, a, b): self._do("link")
+
+
+class TelegramFromScratch(unittest.TestCase):
+    def setUp(self):
+        self.d = sandbox()
+        os.environ["MOONLIGHT_ROOT"] = str(self.d)
+        import importlib, common
+        importlib.reload(common)
+        import tg_account, telegram_setup
+        importlib.reload(tg_account); importlib.reload(telegram_setup)
+        self.common, self.tga, self.tgs = common, tg_account, telegram_setup
+        (self.d / "config").mkdir(exist_ok=True)
+        (self.d / "config" / "company.json").write_text(json.dumps({"company_name": "Нилуфар Академия"}, ensure_ascii=False), encoding="utf-8")
+        (self.d / ".env").write_text("TELEGRAM_BOT_TOKEN=\n", encoding="utf-8")
+
+    def tearDown(self):
+        os.environ.pop("MOONLIGHT_ROOT", None)
+
+    def test_provision_requires_consent(self):
+        with self.assertRaises(PermissionError):
+            self.tga.provision(FakeAdapter(), state_path=self.d / "p.json", env_path=self.d / ".env")
+
+    def test_provision_creates_everything_once_names_and_saves_ids_without_leaking(self):
+        a, lines = FakeAdapter(), []
+        sp = self.d / "p.json"; sp.write_text(json.dumps({"consent": True}))
+        st = self.tga.provision(a, state_path=sp, env_path=self.d / ".env", log=lines.append)
+        self.assertEqual(a.calls, ["me", "channel", "forum", "bot", "admin_group", "admin_channel", "link"])
+        self.assertEqual(a.ch_title, "Moonlight AI | Нилуфар Академия")
+        self.assertTrue(a.bot_name[1].endswith("_bot") and 5 <= len(a.bot_name[1]) <= 32 and re.fullmatch(r"[A-Za-z0-9_]+", a.bot_name[1]), a.bot_name)
+        env = self.common.read_env(self.d / ".env")
+        self.assertEqual((env["TELEGRAM_GROUP_ID"], env["TELEGRAM_CHANNEL_ID"], env["TELEGRAM_OWNER_USER_ID"]), ("-1002002", "-1002001", "4242"))
+        self.assertEqual(env["TELEGRAM_BOT_TOKEN"], a.token)
+        self.assertNotIn(a.token, "\n".join(lines))                                   # токен логга чиқмайди
+        a2 = FakeAdapter(); self.tga.provision(a2, state_path=sp, env_path=self.d / ".env", log=lines.append)
+        self.assertEqual(a2.calls, [])                                               # иккинчи марта ҳеч нарса яратилмайди
+
+    def test_provision_resumes_after_failure_without_duplicates(self):
+        sp = self.d / "p.json"; sp.write_text(json.dumps({"consent": True}))
+        a = FakeAdapter(fail_at="admin_group")
+        with self.assertRaises(RuntimeError):
+            self.tga.provision(a, state_path=sp, env_path=self.d / ".env", log=lambda x: None)
+        self.assertEqual(a.calls, ["me", "channel", "forum", "bot"])
+        self.tga.provision(a, state_path=sp, env_path=self.d / ".env", log=lambda x: None)
+        self.assertEqual(a.calls, ["me", "channel", "forum", "bot", "admin_group", "admin_channel", "link"])   # канал/бот қайта яратилмади
+
+    def test_bot_username_retry_when_taken(self):
+        sp = self.d / "p.json"; sp.write_text(json.dumps({"consent": True}))
+
+        class A(FakeAdapter):
+            n = 0
+            def new_bot(s, name, u):
+                A.n += 1
+                return (None, None) if A.n == 1 else (u, s.token)
+        self.tga.provision(A(), state_path=sp, env_path=self.d / ".env", log=lambda x: None)
+        self.assertEqual(A.n, 2)
+
+    def test_mtproto_adapter_builds_valid_official_requests(self):
+        if not self.tga.ensure_telethon():
+            self.skipTest("Telethon ўрнатиб бўлмади (офлайн)")
+        sys.path.insert(0, str(REPO / "tests"))
+        import tg_stub
+        c = tg_stub.make(self.tga)()
+        ad = self.tga.TelethonAdapter(c)
+        self.assertEqual(ad.me_id(), 42)
+        ch = ad.create_channel("Moonlight AI | X", "a"); gr = ad.create_forum("Moonlight AI | X — Жамоа", "a")
+        self.assertTrue(str(ch).startswith("-100") and str(gr).startswith("-100") and ch != gr)       # Bot API форматидаги ID
+        user, token = ad.new_bot("Moonlight AI | X", "moon_x_ab12_bot")
+        self.assertEqual(user, "moon_x_ab12_bot"); self.assertRegex(token, r"^\d{6,}:[A-Za-z0-9_-]{30,}$")
+        ad.add_bot(gr, user, channel=False); ad.add_bot(ch, user, channel=True); ad.link_discussion(ch, gr)
+        r = {type(x).__name__: x for x in c.reqs}
+        reqs = c.reqs
+        self.assertTrue(reqs[0].broadcast and not reqs[0].megagroup)                                  # 1-чи: КАНАЛ
+        self.assertTrue(reqs[1].megagroup and reqs[1].forum)                                          # 2-чи: СУПЕРГРУППА + Forum Topics
+        admins = [x for x in reqs if type(x).__name__ == "EditAdminRequest"]
+        self.assertTrue(admins[0].admin_rights.manage_topics and admins[0].admin_rights.pin_messages)  # гуруҳ: топикларни бошқариш
+        self.assertTrue(admins[1].admin_rights.post_messages)                                         # канал: пост ҳуқуқи
+        for x in reqs: self.assertTrue(len(bytes(x)) > 8)                                             # ҳар сўров MTProto'га сериалланади
+        c2 = tg_stub.make(self.tga)(bot_reply=["ok", "ok", "Sorry, this username is already taken."])
+        self.assertEqual(self.tga.TelethonAdapter(c2).new_bot("n", "taken_bot"), (None, None))        # банд username → қайта уриниш сигнали
+
+    def test_topics_nine_rules_posted_and_pinned_once(self):
+        tg = FakeTG()
+        made = self.tgs.create_topics(tg, -100555, self.tgs.TOPICS)
+        self.assertEqual(len(made), 9)
+        self.assertEqual(len(tg.pinned), 1)
+        self.assertIn("Қоидалар", tg.sent[0]["text"])
+        self.assertEqual(self.tgs.create_topics(tg, -100555, self.tgs.TOPICS), [])
+        self.assertEqual(len(tg.topics), 9); self.assertEqual(len(tg.pinned), 1)
+
+    def test_verify_is_real_about_missing_pieces(self):
+        tg = FakeTG()
+        self.tgs.create_topics(tg, -100555, self.tgs.TOPICS)
+        env = {"TELEGRAM_BOT_TOKEN": "x", "TELEGRAM_GROUP_ID": "-100555", "TELEGRAM_CHANNEL_ID": "-100777"}
+        res = self.tgs.verify(tg, env)
+        self.assertTrue(all(ok for _, ok, _ in res), [r for r in res if not r[1]])
+        res = self.tgs.verify(FakeTG(admin=False), env)
+        self.assertFalse([ok for n, ok, _ in res if "админ" in n][0])               # админ эмас → ўтмайди
+        res = self.tgs.verify(tg, {"TELEGRAM_BOT_TOKEN": "x", "TELEGRAM_GROUP_ID": "-100555"})
+        self.assertFalse([ok for n, ok, _ in res if n == "канал"][0])                # канал йўқ → «тайёр» дейилмайди
+        tg2 = FakeTG(); tg2.topics = {}
+        res = self.tgs.verify(tg2, env)
+        self.assertTrue(any(n.startswith("топик") and not ok for n, ok, _ in res))   # state йўқ → топиклар яратилмаган
+
+    def test_login_flow_phone_code_password_and_secrets_stay_local(self):
+        calls = []
+
+        class C:
+            def __init__(s, *a): calls.append(("init", a))
+            def connect(s): pass
+            def is_user_authorized(s): return False
+            def send_code_request(s, phone): calls.append(("send", phone)); return type("R", (), {"phone_code_hash": "h"})()
+            def sign_in(s, phone=None, code=None, phone_code_hash=None, password=None):
+                if password is None and code == "11111": 
+                    class SessionPasswordNeededError(Exception): pass
+                    raise SessionPasswordNeededError()
+                if password is not None and password != "pw": raise ValueError("bad")
+                calls.append(("signed", code, password))
+            def disconnect(s): pass
+        f = self.tga.LoginFlow(client_factory=lambda i, h: C(i, h), session_path=self.d / "s", env_path=self.d / ".env", state_path=self.d / "p.json")
+        good = {"api_id": "12345", "api_hash": "a" * 32, "phone": "+998901234567", "consent": True}
+        self.assertFalse(f.start(dict(good, consent=False))["ok"])                     # розиликсиз бошланмайди
+        self.assertFalse(f.start(dict(good, api_hash="short"))["ok"])
+        self.assertFalse(f.start(dict(good, phone="998901234567"))["ok"])
+        self.assertEqual(f.start(good)["next"], "s2")
+        self.assertEqual(f.code({"code": "11111"})["next"], "s3")                       # 2-босқичли парол талаби
+        self.assertFalse(f.password({"password": "xx"})["ok"])
+        r = f.password({"password": "pw"})
+        self.assertTrue(r["done"])
+        env = self.common.read_env(self.d / ".env")
+        self.assertEqual((env["TELEGRAM_API_ID"], env["TELEGRAM_API_HASH"]), ("12345", "a" * 32))
+        blob = (self.d / ".env").read_text(encoding="utf-8") + (self.d / "p.json").read_text(encoding="utf-8")
+        for secret in ("+998901234567", "pw", "11111"):
+            self.assertNotIn(secret, blob)                                               # телефон/код/парол файлларга ёзилмайди
+        self.assertTrue(json.loads((self.d / "p.json").read_text(encoding="utf-8"))["consent"])
+
+    def test_secure_window_is_local_token_protected(self):
+        import urllib.request, urllib.error, threading
+        flow = self.tga.LoginFlow(client_factory=lambda *a: None, session_path=self.d / "s", env_path=self.d / ".env", state_path=self.d / "p.json")
+        out = {}
+        buf = io.StringIO()
+        old = sys.stdout; sys.stdout = buf
+        th = threading.Thread(target=lambda: out.setdefault("r", self.tga.serve(flow, wait_s=6, open_browser=False)), daemon=True)
+        th.start()
+        for _ in range(50):
+            if "http://127.0.0.1" in buf.getvalue(): break
+            time.sleep(0.1)
+        sys.stdout = old
+        url = re.search(r"http://127\.0\.0\.1:\d+/[\w-]+", buf.getvalue()).group(0)
+        base = url.rsplit("/", 1)[0]
+        self.assertIn("Telegram", urllib.request.urlopen(url, timeout=5).read().decode("utf-8"))
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/wrongtoken", timeout=5)
+        self.assertEqual(e.exception.code, 404)                                         # токенсиз кириб бўлмайди
+        req = urllib.request.Request(url, headers={"Host": "evil.example"})
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(req, timeout=5)                                       # DNS-rebinding рад этилади
+        r = urllib.request.urlopen(urllib.request.Request(url + "/api/start", data=b"{}", headers={"Content-Type": "application/json"}), timeout=5)
+        self.assertFalse(json.loads(r.read())["ok"])                                    # розиликсиз/бўш: рад
+        th.join(8)
+
+    def test_channel_post_needs_two_explicit_approvals(self):
+        from aico import telegram_bot
+        b = telegram_bot.MoonBot.__new__(telegram_bot.MoonBot)
+        tg = FakeTG(); sent = []
+        b.tg, b.group, b.owner = tg, -100555, 42
+        b.state = {"videos": {"T-1": {"version": 1, "plan": {"caption": "Изоҳ", "hashtags": ["#a"]}, "path": "x.mp4"}}}
+        b.send = lambda text, thread=None, buttons=None: sent.append((text, buttons))
+        b.reload_keys = lambda *k: None; b.save_keys = lambda *k: None; b.log = lambda *a, **k: None
+        telegram_bot.STATE_DIR = str(self.d); 
+        cb = {"message": {"message_id": 77, "message_thread_id": 5}}
+        b.video_callback(cb, "vch:T-1:1")
+        self.assertEqual(tg.copied, [])                                                  # 1-босқичда ЖОЙЛАНМАЙДИ
+        self.assertIn("vcy:T-1:1:77", json.dumps(sent[-1][1]))
+        b.video_callback(cb, "vcn:T-1:1")
+        self.assertEqual(tg.copied, [])
+        b.video_callback(cb, "vcy:T-1:1:77")
+        self.assertEqual(len(tg.copied), 1); self.assertEqual(tg.copied[0]["chat_id"], -100777)
+        b.state["videos"]["T-1"]["version"] = 2
+        b.video_callback(cb, "vcy:T-1:1:77")                                             # эски версия тугмаси ўтмайди
+        self.assertEqual(len(tg.copied), 1)
 
 
 def common_read(p):
