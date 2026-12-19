@@ -352,7 +352,7 @@ class MoonBot:
         if need == "post" and lv and time.time() - lv["ts"] < 1800 and "video" in norm(text):
             task["file"] = lv["path"]
             task["video_task"] = lv.get("task")
-            self.send("🔗 %s: «шу видео» = %s (охирги юборилган видео). AI CEO → AI Creator." % (task["id"], lv.get("task")), thread)
+            self.send("🔗 Тушундим, «шу видео» деганда охирги юборилган видеони назарда тутяпсиз. Creator'га бердим 🙂", thread)
             return self.report_creator(task, lv["probe"], text, thread) or task
         if not need and agent == "creator" and self.wants_video(text):
             self.send("📥 %s қабул қилинди. AI CEO → AI Creator: видео яратиш." % task["id"], thread)
@@ -360,14 +360,14 @@ class MoonBot:
             return task
         if need:
             what = {"post": "ижтимоий тармоққа жойлаш", "customer": "мижозга хабар юбориш", "money": "пул сарфлаш"}[need]
-            self.send("⛔ %s: «%s» — бу %s билан боғлиқ.\nТасдиқингизсиз ҳеч нарса қилинмайди. Тақсимланиши: %s." % (task["id"], text[:200], what, name),
+            self.send("⛔ «%s» — бу %s билан боғлиқ, шунинг учун сизнинг тасдиғингизсиз ҳеч нарса қилмайман.\nМасъул: %s." % (text[:200], what, name),
                       thread, [[{"text": "✅ Тасдиқлайман", "callback_data": "ok:" + task["id"]},
                                 {"text": "❌ Рад этаман", "callback_data": "no:" + task["id"]}]])
             return task
         self.send("📥 %s қабул қилинди.\nAI CEO тақсимлади → %s.\nҲолат: режалаштирилди. Ҳеч нарса жойланмайди ва ҳеч кимга юборилмайди." % (task["id"], name), thread)
         dest = self.topic_of_agent(agent)
         if dest and dest != thread:
-            self.send("🆕 %s: янги вазифа\n«%s»\nМанба: AI CEO. Бажариш бошланмаган (тақсимлаш босқичи)." % (task["id"], text[:300]), dest)
+            self.send("🆕 Янги вазифа қабул қилдим:\n«%s»\nҲозирча режалаштиряпман, бошлаганимда айтаман." % text[:300], dest)
         ready = self.topic_of_agent("ready")
         if ready:
             self.send("📋 %s — якуний ҳолат: %s га тақсимланди, бажарилиши кутилмоқда. Тайёр натижа шу топикда кўрсатилади." % (task["id"], name), ready)
@@ -539,7 +539,7 @@ class MoonBot:
         self.reload_keys("videos")
         self.state.setdefault("videos", {})[tid] = {"topic": rec["topic"], "version": 0, "plan": None, "style": st}
         self.save_keys("videos")
-        self.send("🎬 %s: %s uslubida tayyorlayapman (2–4 daqiqa). Tayyor bo'lgach shu yerda ko'rasiz." % (tid, vs.STYLES[st]["name"]), th)
+        self.send("🎬 %s uslubida tayyorlayapman, 2–4 daqiqa. Tayyor bo'lgach shu yerda ko'rasiz 🙂" % vs.STYLES[st]["name"], th)
         return self.make_video_async(tid, rec["topic"], th)
 
     def schedule_callback(self, cb, data):
@@ -657,14 +657,14 @@ class MoonBot:
         size_mb = (v.get("file_size") or 0) / 1048576
         task = self._register(caption or "(видео, изоҳсиз)", "creator", thread, status="routed", extra={"attachment": v.get("file_name") or "video.mp4"})
         if size_mb > 20:
-            return self.send("⚠️ %s: видео %.0f МБ, Telegram бот орқали 20 МБ гача олинади. Кичикроқ нусха юборинг." % (task["id"], size_mb), thread)
-        self.send("📥 %s: видео қабул қилинди. AI CEO → AI Creator'га узатди, текширув бошланди…" % task["id"], thread)
+            return self.send("⚠️ Видео %.0f МБ экан, Telegram орқали 20 МБ гача оламан. Кичикроқ нусха юборсангиз бўлади 🙏" % size_mb, thread)
+        self.send("📥 Видеони олдим, Creator'га бердим. Кўриб чиқиб, айтаман 🙂", thread)
         try:
             path = self.download(v["file_id"], v.get("file_name") or "video.mp4")
             pr = probe_video(path)
         except Exception as e:
             self.log("error", err=str(e)[:200])
-            return self.send("❌ %s: видеони олишда хато: %s" % (task["id"], str(e)[:150]), thread)
+            return self.send("😕 Видеони юклаб ололмадим. Яна бир бор юбориб кўрасизми?", thread)
         task["file"] = path
         self.state["last_video"] = {"path": path, "ts": time.time(), "probe": pr, "task": task["id"]}
         self.save()
@@ -677,7 +677,7 @@ class MoonBot:
 
     def report_creator(self, task, pr, caption, thread):
         if not pr.get("ok"):
-            return self.send("❌ AI Creator: %s: видео очилмади (%s)." % (task["id"], pr.get("error")), thread)
+            return self.send("😕 Бу видеони очолмадим. Бошқа форматда (MP4) юбориб кўрасизми?", thread)
         warns = []
         if not pr["vertical_9x16"]:
             warns.append("9:16 эмас (%dx%d) — Reels/Stories учун мос эмас" % (pr["w"], pr["h"]))
@@ -705,7 +705,7 @@ class MoonBot:
             btn = None
         if ready:
             self.send(body, ready, btn)
-        self.send("✅ %s: AI Creator текширди. Ҳисобот «Tayyor ishlar» топигига юборилди." % task["id"], thread)
+        self.send("✅ Видеони кўриб чиқдим, ҳисоботни «Tayyor ishlar» топигига ташладим.", thread)
         task["status"] = "creator_checked"
         self.log("creator_report", id=task["id"], ok=not warns, want_post=want_post)
 
@@ -734,10 +734,10 @@ class MoonBot:
         path = os.path.join(OUT_DIR, fn)
         pr = probe_video(path)
         if pr.get("mb", 0) > 48:
-            return self.send("%s: %.0f МБ — Telegram чегарасидан катта." % (fn, pr["mb"]), thread)
+            return self.send("«%s» катта экан (%.0f МБ), Telegram юбора олмайди." % (fn, pr["mb"]), thread)
         task = self._register("Кутубхонадан кўрсатиш: " + fn, "creator", thread, status="shown")
         self.show_media("creator", path, "🎬 %s (%s)\nФақат кўриш учун. Тасдиқсиз ҳеч нарса жойланмайди." % (fn, task["id"]))
-        self.send("%s: «%s» Tayyor ishlar топигига кўрсатиш учун юборилди." % (task["id"], fn), thread)
+        self.send("✅ «%s» Tayyor ishlar топигига юборилди." % fn, thread)
 
 
     # ---------------------------------------------------------------- AI Creator: видео яратиш иши
