@@ -130,11 +130,11 @@ class T(unittest.TestCase):
         env = (d / ".env").read_text(encoding="utf-8")
         self.assertIn("TELEGRAM_GROUP_ID=-100123", env); self.assertIn("TELEGRAM_OWNER_USER_ID=777", env)
         st = json.loads((d / "real" / "workspace" / "telegram" / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "sales", "it", "qa", "ready", "reports", "rules"})
-        self.assertEqual(sorted(FakeTelegram.topics), sorted(["AI CEO — Директор", "Marketing", "Creator", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"]))
+        self.assertEqual({t["agent"] for t in st["topics"].values()}, {"ceo", "marketing", "creator", "seo", "sales", "it", "qa", "ready", "reports", "rules"})
+        self.assertEqual(sorted(FakeTelegram.topics), sorted(["AI CEO — Директор", "Marketing", "Creator", "SEO", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"]))
         # 3) қайта ишга туширилса, янги топик яратилмайди
         rc, out = run_py(SETUP / "telegram_setup.py", d, env=e)
-        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 9)
+        self.assertEqual(rc, 0); self.assertEqual(len(FakeTelegram.topics), 10)
         self.assertNotIn(tok, out)
         # REAL панел иш папкаси Telegram ҳолатидан кейин ҳам рад этилмаслиги керак (sandbox_guard ҳимояси юмшатилмайди)
         code = ("import sys; sys.path.insert(0, %r); from aico import core; from aico.storage import Store; Store(%r); print('OK')"
@@ -235,7 +235,7 @@ class DiagnosisOnboardingOps(unittest.TestCase):
 
     def test_telegram_topics_include_it_qa_ready(self):
         import telegram_setup
-        want = {"AI CEO — Директор", "Marketing", "Creator", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"}
+        want = {"AI CEO — Директор", "Marketing", "Creator", "SEO", "Sales", "IT & Automation", "QA", "Тайёр ишлар", "Ҳисоботлар", "Қоидалар"}
         self.assertEqual({t for t, a in telegram_setup.TOPICS}, want)
         self.assertEqual((telegram_setup.AGENT_OF["it"], telegram_setup.AGENT_OF["qa"], telegram_setup.AGENT_OF["tayyor ishlar"]), ("it", "qa", "ready"))
 
@@ -471,11 +471,11 @@ class TelegramFromScratch(unittest.TestCase):
     def test_topics_nine_rules_posted_and_pinned_once(self):
         tg = FakeTG()
         made = self.tgs.create_topics(tg, -100555, self.tgs.TOPICS)
-        self.assertEqual(len(made), 9)
+        self.assertEqual(len(made), 10)
         self.assertEqual(len(tg.pinned), 1)
         self.assertIn("Қоидалар", tg.sent[0]["text"])
         self.assertEqual(self.tgs.create_topics(tg, -100555, self.tgs.TOPICS), [])
-        self.assertEqual(len(tg.topics), 9); self.assertEqual(len(tg.pinned), 1)
+        self.assertEqual(len(tg.topics), 10); self.assertEqual(len(tg.pinned), 1)
 
     def test_verify_is_real_about_missing_pieces(self):
         tg = FakeTG()
@@ -510,7 +510,13 @@ class TelegramFromScratch(unittest.TestCase):
         good = {"api_id": "12345", "api_hash": "a" * 32, "phone": "+998901234567", "consent": True}
         self.assertFalse(f.start(dict(good, consent=False))["ok"])                     # розиликсиз бошланмайди
         self.assertFalse(f.start(dict(good, api_hash="short"))["ok"])
-        self.assertFalse(f.start(dict(good, phone="998901234567"))["ok"])
+        self.assertFalse(f.start(dict(good, phone="12345"))["ok"])
+        self.assertFalse(f.start(dict(good, phone="+99890123"))["ok"])                 # узунлик нотўғри (+998 дан кейин 9 рақам)
+        for raw, want in (("+998 90 123 45 67", "+998901234567"), ("998901234567", "+998901234567"),   # Ўзбекистон
+                          ("+992-90-123-45-67", "+992901234567"), ("(+992) 901234567", "+992901234567"), ("00992901234567", "+992901234567"),  # Тожикистон
+                          ("+7 701 123 45 67", "+77011234567"), ("87011234567", "+77011234567"), ("7011234567", "+77011234567"),               # Қозоғистон
+                          ("\u200e+998901234567", "+998901234567")):                  # нусхадан келган кўринмас белги
+            self.assertEqual(self.tga._clean_phone(raw), want, raw)
         self.assertEqual(f.start(good)["next"], "s2")
         self.assertEqual(f.code({"code": "11111"})["next"], "s3")                       # 2-босқичли парол талаби
         self.assertFalse(f.password({"password": "xx"})["ok"])

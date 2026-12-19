@@ -37,12 +37,14 @@ AGENTS = {
     "finance":   ("AI Finance",   ["finance", "молия", "moliya", "финанс"],
                   ["moliy", "finans", "finance", "xarajat", "harajat", "daromad", "budjet", "byudjet", "budget", "tolov", "oplat",
                    "rasxod", "dohod", "expense", "income", "hisob", "xarid", "pul "]),
+    "seo":       ("AI SEO",       ["seo", "сео"],
+                  ["seo", "kalit soz", "keyword", "google", "yandex", "qidiruv", "sayt optim"]),
     "it":        ("AI IT",        ["it", "ит", "техник"], []),
     "qa":        ("AI QA",        ["qa", "кьюэй", "тест", "sifat", "сифат"], []),
     "learning":  ("AI Learning",  ["learning", "ўрганиш", "organish", "таълим", "обучение"],
                   ["organ", "trend", "tendens", "izuch", "uchit", "learn", "research", "tadqiqot", "issledov", "tahlil", "analiz", "analys", "organish"]),
 }
-ROUTE_ORDER = ["creator", "sales", "marketing", "curator", "finance", "learning"]
+ROUTE_ORDER = ["creator", "seo", "sales", "marketing", "curator", "finance", "learning"]
 
 _TR = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k",
        "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "x", "ц": "ts",
@@ -247,6 +249,7 @@ class MoonBot:
         if os.path.exists(self.sp):
             self.state = json.load(open(self.sp, encoding="utf-8"))
         self.rejected = 0
+        self.channel_sender = None          # testda soxta yuboruvchi
 
     # ---------------------------------------------------------------- сақлаш
     def save(self):
@@ -304,7 +307,7 @@ class MoonBot:
     @staticmethod
     def guess_agent(name):
         low = (name or "").lower()
-        for key in ["ready", "creator", "marketing", "sales", "curator", "finance", "learning", "ceo"]:
+        for key in ["ready", "creator", "marketing", "seo", "sales", "curator", "finance", "learning", "ceo"]:
             if any(w in low or w in norm(low) for w in AGENTS[key][1]):
                 return key
         if low.strip() in ("it", "ит"):
@@ -440,6 +443,9 @@ class MoonBot:
             return self.ops_async(t["agent"], thread)
         if t.get("agent") != "ceo":
             return self.send("Вазифаларни Direktor топигига ёзинг: уни AI CEO қабул қилади.", thread)
+        if self.ceo_chat_enabled():
+            if self.ceo_conversation(text, thread, m.get("message_id")):
+                return
         if not needs_approval(text):
             try:                                   # ҳақиқий бажарилиш: панелдаги Office (CEO → Marketing → Creator)
                 from . import office_notify
@@ -450,6 +456,182 @@ class MoonBot:
                 self.send("⚠️ Панел жавоб бермади (компьютерда ишламаяпти). Вазифа бажарилмайди, фақат қайд этилди. Панелни ишга туширинг.", thread)
         self.new_task(text, thread)
 
+
+    # ---------------------------------------------------------------- AI CEO: суҳбат (Claude) + агентларга топшириш
+    def ceo_chat_enabled(self):
+        return os.environ.get("AICO_CEO_CHAT", "1") != "0"
+
+    def ceo_conversation(self, text, thread, msg_id=None, caller=None):
+        """True — суҳбат жавоби юборилди (эски йўналтириш керак эмас). False — Claude ишламади, эски йўл ишлайди."""
+        from . import ceo_chat
+        company = None
+        try:
+            company = json.load(open(os.path.join(ROOT, "config", "company.json"), encoding="utf-8")).get("company_name")
+        except Exception:
+            pass
+        res = ceo_chat.chat(text, company, caller=caller)
+        self.log("ceo_chat", ok=bool(res), delegate=(res or {}).get("delegate", {}) and res["delegate"]["agent"] if res and res.get("delegate") else None)
+        if not res:
+            return False
+        self.send("🧠 " + res["reply"], thread)
+        if res.get("video"):
+            self.propose_style(res["video"]["style"], res["video"]["topic"] or text, thread)
+        if res.get("plan_days"):
+            self.make_plan(text, res["plan_days"], thread, caller=caller)
+        dg = res.get("delegate")
+        if dg:
+            task_text = dg["task"]
+            # tashqi harakat (joylash/mijoz/pul) — kodda majburiy tasdiq: new_task tugma chiqaradi
+            if needs_approval(task_text) or needs_approval(text):
+                self.new_task(task_text, thread)
+            elif dg["agent"] == "creator" and self.wants_video(task_text):
+                self.new_task(task_text, thread)
+            else:
+                self.delegate_to_agent(dg["agent"], task_text, thread, msg_id)
+        return True
+
+    # ---------------------------------------------------------------- video uslubi: taklif -> tasdiq -> render -> ko'rik -> rejalashtirish
+    def propose_style(self, style, topic, thread, extra=None):
+        from . import video_styles as vs
+        info = vs.STYLES[style]
+        self.reload_keys("pending_styles")
+        pend = self.state.setdefault("pending_styles", {})
+        sid = "S%d" % (int(time.time()) % 100000)
+        pend[sid] = {"style": style, "topic": topic[:200], "ts": time.time(), "extra": extra or {}}
+        self.save_keys("pending_styles")
+        pal = vs.palette_for(style) if style in ("cartoon", "3d") else None
+        txt = "🎨 Uslub: %s\nMavzu: %s\n9:16, ~15 soniya, musiqa va effektlar." % (info["name"], topic[:150])
+        if pal:
+            txt += "\nRanglar: %s" % ", ".join(pal.values())
+        if info.get("note"):
+            txt += "\nℹ️ " + info["note"]
+        if info["paid"]:
+            txt += "\n💳 Bu uslub PULLIK generativ xizmat talab qiladi. Bot buni o'zi qila olmaydi: narx ko'rsatilib, siz rozi bo'lganingizdan keyin Claude orqali alohida tayyorlanadi."
+        btn = [[{"text": "✅ Shu uslubda tayyorla", "callback_data": "st_ok:" + sid}, {"text": "❌ Yo'q", "callback_data": "st_no:" + sid}]]
+        return self.send(txt, thread, btn)
+
+    def style_callback(self, cb, data):
+        from . import video_styles as vs
+        th = (cb.get("message") or {}).get("message_thread_id")
+        try:
+            self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Qabul qilindi"})
+        except TelegramError:
+            pass
+        self.reload_keys("pending_styles")
+        pend = self.state.get("pending_styles", {})
+        sid = data[6:]
+        rec = pend.pop(sid, None)
+        self.save_keys("pending_styles")
+        if not rec:
+            return self.send("Bu uslub taklifi eskirgan yoki allaqachon hal qilingan.", th)
+        if data.startswith("st_no:"):
+            return self.send("Yaxshi, uslubni o'zgartiramiz. Qanday uslub xohlaysiz? (multfilm, 3D, motion-grafika, realistik yoki namuna video yuboring)", th)
+        st = rec["style"]
+        if vs.STYLES[st]["paid"]:
+            vs.update(style=st)
+            return self.send("📝 Realistik uslub profilingizga yozildi. Generativ xizmat narxini ko'rsatib, sizdan alohida rozilik so'rayman; hech narsa sarflanmadi.", th)
+        vs.update(style=st)
+        if rec.get("extra", {}).get("palette"):
+            vs.update(palette=rec["extra"]["palette"])
+        vs.add_approved(st, rec["topic"])
+        n = sum(1 for k in self.state.get("videos", {}) if k.startswith("TG-V")) + 1
+        tid = "TG-V%03d" % n
+        self.reload_keys("videos")
+        self.state.setdefault("videos", {})[tid] = {"topic": rec["topic"], "version": 0, "plan": None, "style": st}
+        self.save_keys("videos")
+        self.send("🎬 %s: %s uslubida tayyorlayapman (2–4 daqiqa). Tayyor bo'lgach shu yerda ko'rasiz." % (tid, vs.STYLES[st]["name"]), th)
+        return self.make_video_async(tid, rec["topic"], th)
+
+    def schedule_callback(self, cb, data):
+        """vsc:<tid>:<ver>:<mode> -> 1-bosqich (kanal+vaqt ko'rsatiladi); vsy:... -> 2-bosqich: faqat shundan keyin Telegram rejalashtiradi."""
+        import datetime
+        from . import channel_schedule
+        kind, tid, ver, mode = (data.split(":") + ["", "", ""])[:4]
+        th = (cb.get("message") or {}).get("message_thread_id")
+        try:
+            self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Qabul qilindi"})
+        except TelegramError:
+            pass
+        self.reload_keys("videos")
+        rec = self.state.get("videos", {}).get(tid)
+        if not rec or str(rec["version"]) != ver or rec.get("status") != "approved_for_instagram":
+            return self.send("Bu tugma eskirgan yoki video hali tasdiqlanmagan.", th)
+        tz = datetime.timezone(datetime.timedelta(hours=5))                  # Toshkent
+        now = datetime.datetime.now(tz)
+        when = (now + datetime.timedelta(hours=1)) if mode == "1h" else (now + datetime.timedelta(days=1)).replace(hour=19, minute=0, second=0, microsecond=0)
+        ch = self.tg.channel_id
+        if not ch:
+            return self.send("Kanal ulanmagan (TELEGRAM_CHANNEL_ID bo'sh).", th)
+        if kind == "vsc":
+            btn = [[{"text": "✅ Ha, rejalashtir", "callback_data": "vsy:%s:%s:%s" % (tid, ver, mode)}, {"text": "❌ Yo'q", "callback_data": "vsn:%s:%s:x" % (tid, ver)}]]
+            return self.send("📅 Kanalga RO'YXATGA olinadi: %s v%s\nVaqt: %s (Toshkent)\nTelegram o'zi shu vaqtda chiqaradi (kompyuter o'chiq bo'lsa ham). Ommaga ko'rinadi." % (tid, ver, when.strftime("%Y-%m-%d %H:%M")), th, btn)
+        if kind == "vsn":
+            return self.send("Rejalashtirilmadi.", th)
+        env = load_env()
+        cap = ((rec["plan"].get("caption") or "") + "\n\n" + " ".join(rec["plan"].get("hashtags") or []))[:1000]
+        sender = self.channel_sender or channel_schedule.telethon_sender(env)
+        res = channel_schedule.schedule(ch, when, cap, sender, media=rec["path"], approved_by_owner=True, alert=lambda t: self.send(t, th))
+        self.log("channel_schedule", id=tid, status=res["status"])
+        if res["status"] == "scheduled":
+            rec["scheduled_for"] = when.isoformat()
+            self.save_keys("videos")
+            return self.send("✅ %s v%s kanalga rejalashtirildi: %s (Toshkent)." % (tid, ver, when.strftime("%Y-%m-%d %H:%M")), th)
+        if res["status"] == "duplicate":
+            return self.send("Bu video shu vaqtga allaqachon rejalashtirilgan; takror qilinmadi.", th)
+        if res["status"] == "refused":
+            return self.send("Rejalashtirilmadi: %s." % res.get("why"), th)
+
+    def analyze_sample_video(self, path, thread):
+        from . import video_styles as vs
+        an = vs.analyze_sample(path, describe=vs.claude_describe)
+        st = vs.closest_style(an)
+        look = an.get("look") or {}
+        pal = vs.sanitize_palette(dict(zip(("bg1", "bg2", "accent", "ink"), (look.get("colors") or []) + [None] * 4)))
+        prof = vs.load()
+        prof["samples"] = (prof.get("samples", []) + [{"w": an.get("w"), "h": an.get("h"), "dur": an.get("dur"), "style": st, "mood": look.get("mood"), "colors": look.get("colors")}])[-10:]
+        vs.save(prof)
+        lines = ["🔍 Namunani tahlil qildim:", "• Format: %sx%s, %s s, ovoz: %s, kesishlar: %s" % (an.get("w"), an.get("h"), an.get("dur"), "bor" if an.get("audio") else "yo'q", an.get("cuts")),
+                 "• Uslub: %s" % (look.get("style") or "aniqlanmadi"), "• Qahramon: %s" % (look.get("characters") or "-"), "• Kamera: %s" % (look.get("camera") or "-"),
+                 "• Kayfiyat: %s" % (look.get("mood") or "-"), "• Ranglar: %s" % ", ".join((look.get("colors") or an.get("colors") or [])[:4])]
+        self.send("\n".join(lines), thread)
+        info = vs.STYLES[st]
+        self.send("Menda eng yaqin uslub: %s (aniq nusxa emas, yaqinlashtirish). Shunda davom etamizmi?" % info["name"], thread)
+        return self.propose_style(st, "namunaga o'xshash video", thread, {"palette": pal} if pal and st in ("cartoon", "3d") else None)
+
+    def make_plan(self, text, days, thread, caller=None):
+        from . import content_plan, ceo_chat
+        try:
+            plan = content_plan.generate(text, days, ceo_chat.facts(), caller or ceo_chat._call_claude)
+        except Exception as e:
+            plan = None
+            self.log("error", err=self.tg._redact(e)[:150])
+        if not plan:
+            return self.send("⚠️ Rejani hozir tuza olmadim (Claude javob bermadi). Birozdan keyin qayta so'rang.", thread)
+        self.send(content_plan.render(plan) + "\n\nTasdiqlasangiz ssenariy/video tayyorlashga o'tamiz. Tasdiqsiz hech narsa joylanmaydi.", thread,
+                  [[{"text": "✅ Rejani tasdiqlayman", "callback_data": "pl_ok:" + plan["id"]},
+                    {"text": "❌ Rad etaman", "callback_data": "pl_no:" + plan["id"]}]])
+        return plan
+
+    def delegate_to_agent(self, agent, task_text, thread, msg_id=None):
+        path = os.path.join(STATE_DIR, "tasks.jsonl")
+        n = sum(1 for _ in open(path, encoding="utf-8")) + 1 if os.path.exists(path) else 1
+        task = {"id": "TG-%03d" % n, "ts": _now(), "text": task_text, "agent": agent, "from_topic": thread,
+                "status": "routed", "approval_kind": None, "executed": False, "by": "ceo_chat"}
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(task, ensure_ascii=False) + "\n")
+        self.log("task", id=task["id"], agent=agent, approval=None)
+        name = AGENTS.get(agent, (agent,))[0]
+        dest = self.topic_of_agent(agent)
+        if dest and dest != thread:
+            self.send("🆕 %s: AI CEO topshirig'i\n«%s»" % (task["id"], task_text[:400]), dest)
+        try:
+            from . import office_notify
+            office_notify.submit_to_panel(task_text, thread, ref="tg:%s" % msg_id)
+            self.send("📥 %s → %s. Bajarilmoqda (panel), natija shu yerga keladi. Hech narsa joylanmaydi." % (task["id"], name), thread)
+        except Exception as e:
+            self.log("office_unreachable", err=self.tg._redact(e)[:120])
+            self.send("📥 %s → %s qayd etildi. Panel javob bermadi, ish navbatda; panel yoqilganda bajariladi." % (task["id"], name), thread)
+        return task
 
     # ---------------------------------------------------------------- AI Creator: видео қабул қилиш
     def download(self, file_id, name):
@@ -486,6 +668,11 @@ class MoonBot:
         task["file"] = path
         self.state["last_video"] = {"path": path, "ts": time.time(), "probe": pr, "task": task["id"]}
         self.save()
+        if not caption or any(w in norm(caption) for w in ("uslub", "namuna", "shunday", "shunga", "ohshat", "oxshat", "style")):
+            try:
+                return self.analyze_sample_video(path, thread)
+            except Exception as e:
+                self.log("error", err=self.tg._redact(e)[:150])
         self.report_creator(task, pr, caption, thread)
 
     def report_creator(self, task, pr, caption, thread):
@@ -589,27 +776,39 @@ class MoonBot:
             rec = vids.get(task_id, {"topic": topic, "version": 0, "plan": None})
             prev = rec.get("plan") if feedback else None
             ver = rec["version"] + 1
-            self.send("🎬 %s: AI Creator видео яратмоқда (v%d). Сценарий → анимация → товуш. Тахминан 2-4 дақиқа…" % (task_id, ver), thread)
+            self.send("🎬 Video ustida ishlayapman, 2–4 daqiqa. Tayyor bo'lgach shu yerda ko'rasiz 🙂", thread)
             plan = plan_video(rec["topic"] if feedback else topic, feedback, prev)
             os.makedirs(OUT_DIR, exist_ok=True)
             out = os.path.join(OUT_DIR, "auto_%s_v%d.mp4" % (task_id, ver))
-            render_video(plan, out)
+            style = rec.get("style") or "motion"
+            if style in ("cartoon", "3d"):
+                from . import video_styles
+                video_styles.render_styled(plan, style, brand.COMPANY, out, AUTO_DIR)
+            else:
+                render_video(plan, out)
+            rec["style"] = style
             pr = probe_video(out)
             rec.update(topic=rec["topic"] if feedback else topic, version=ver, plan=plan, path=out, probe=pr)
             vids[task_id] = rec
             self.save_keys('videos', 'pending_feedback')
-            cap = "🎬 %s · v%d\nҲУК: %s\n(%dx%d, %.0f с, овоз: мусиқа ва эффектлар)\nТасдиқсиз жойланмайди." % (task_id, ver, plan["hook"], pr["w"], pr["h"], pr["dur"])
+            cap = "🎬 Video tayyor 😊\n«%s»\nUslub: %s · 9:16 · %.0f soniya\nMaqul bo'lsa tasdiqlang, bo'lmasa nimani o'zgartirishni ayting." % (plan["hook"], rec.get("style") or "motion", pr["dur"])
             btn = [[{"text": "✅ Маъқул", "callback_data": "vok:%s:%d" % (task_id, ver)}],
                    [{"text": "🔄 Қайта ишла", "callback_data": "vrw:%s:%d" % (task_id, ver)}],
                    [{"text": "❌ Рад этаман", "callback_data": "vno:%s:%d" % (task_id, ver)}]]
             rec["status"] = "ready"
             self.save_keys("videos", "pending_feedback")
-            # Тайёр видео Telegram'га ЭМАС, платформанинг «Тайёр ишлар» бўлимига келади. Telegram'га фақат қисқа матн.
-            self.send("✅ %s v%d тайёр: «%s». Видео платформанинг «Тайёр ишлар» бўлимида (http://127.0.0.1:8778). Тасдиқламагунингизча жойланмайди." % (task_id, ver, plan["hook"]), thread)
-            self.log("video_made", id=task_id, version=ver)
+            self.log("video_made", id=task_id, version=ver, style=style)
+            if os.path.getsize(out) < 49 * 1048576:                  # Telegramga oldindan ko'rish uchun (joylash EMAS)
+                try:
+                    self.show_media("creator", out, cap, "video", btn, thread)
+                except Exception as e:
+                    self.log("error", err=self.tg._redact(e)[:150])
+                    self.send("✅ Video tayyor, lekin Telegramga yuborib bo'lmadi (hajmi katta bo'lishi mumkin). Platformadagi «Tayyor ishlar» bo'limida ko'rasiz.", thread, btn)
+            else:
+                self.send("✅ Video tayyor (hajmi katta, platformada ko'rasiz). Tasdiqlaysizmi?", thread, btn)
         except Exception as e:
             self.log("error", err=self.tg._redact(e)[:200])
-            self.send("❌ %s: видео яратишда хато: %s" % (task_id, str(e)[:160]), thread)
+            self.send("😕 Video tayyorlashda muammo bo'ldi. Birozdan keyin qayta so'rang, men yana urinib ko'raman.", thread)
         finally:
             self._vlock.release()
 
@@ -658,6 +857,8 @@ class MoonBot:
                 f.write(json.dumps({"ts": _now(), "task": tid, "version": rec["version"], "path": rec["path"], "caption": rec["plan"]["caption"],
                                     "hashtags": rec["plan"]["hashtags"], "posted": False}, ensure_ascii=False) + "\n")
             self.send("✅ %s v%s маъқул деб қайд этилди (Instagram'га жойлаш тасдиғи). Жойлаш навбатга қўйилди; Instagram уланиши ҳозир ботда йўқ, шунинг учун ҲАЛИ ЖОЙЛАНМАДИ." % (tid, ver), thread)
+            self.send("📅 Telegram kanalga rejalashtiraymi? (keyingi bosqichda yana bir marta tasdiq so'rayman)", thread,
+                      [[{"text": "🕐 1 soatdan keyin", "callback_data": "vsc:%s:%s:1h" % (tid, ver)}, {"text": "🌙 Ertaga 19:00", "callback_data": "vsc:%s:%s:19" % (tid, ver)}]])
         elif kind == "vrw":
             self.state["pending_feedback"] = {"task": tid, "version": rec["version"], "thread": thread}
             self.save_keys('videos', 'pending_feedback')
@@ -694,6 +895,23 @@ class MoonBot:
         if data[:4] in ("vok:", "vrw:", "vno:", "vch:", "vcy:", "vcn:"):
             self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қабул қилинди"})
             return self.video_callback(cb, data)
+        if data[:6] in ("st_ok:", "st_no:"):
+            return self.style_callback(cb, data)
+        if data[:4] in ("vsc:", "vsy:", "vsn:"):
+            return self.schedule_callback(cb, data)
+        if data[:6] in ("pl_ok:", "pl_no:"):
+            from . import content_plan
+            try:
+                self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Qabul qilindi"})
+            except TelegramError:
+                pass                     # eskirgan tugma ID'si qarorni to'xtatmasin
+            p = content_plan.decide(data[6:], data.startswith("pl_ok:"))
+            th = (cb.get("message") or {}).get("message_thread_id")
+            if not p:
+                return self.send("Bu reja allaqachon hal qilingan yoki topilmadi.", th)
+            self.log("plan_decision", id=p["id"], status=p["status"])
+            return self.send(("✅ %s tasdiqlandi. Birinchi videoni tayyorlash uchun «1-kun videosini tayyorla» deb yozing; joylash alohida tasdiq bilan." if p["status"] == "approved"
+                              else "❌ %s rad etildi.") % p["id"], th)
         self.tg.call("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Қарор ёзилди"})
         self.log("decision", data=data)
         msg = cb.get("message") or {}

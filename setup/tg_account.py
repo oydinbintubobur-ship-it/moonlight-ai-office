@@ -82,12 +82,17 @@ class TelethonAdapter:
         return self.u.get_peer_id(ch)
 
     def new_bot(self, name, username):                     # @BotFather билан расмий суҳбат (одам аккаунтидан)
+        import inspect
+
+        def run(x):                                         # telethon.sync Conversation методлари баъзан coroutine қайтаради → кутамиз
+            return self.c.loop.run_until_complete(x) if inspect.isawaitable(x) else x
+
         with self.c.conversation("BotFather", timeout=60, total_timeout=180) as cv:
-            cv.send_message("/newbot"); cv.get_response()
-            cv.send_message(name[:64]); r = cv.get_response()
+            run(cv.send_message("/newbot")); run(cv.get_response())
+            run(cv.send_message(name[:64])); r = run(cv.get_response())
             if "too many" in r.raw_text.lower():
                 raise RuntimeError("BotFather: жуда кўп уриниш — бироз кутинг (одатда 1 соат)")
-            cv.send_message(username); r = cv.get_response()
+            run(cv.send_message(username)); r = run(cv.get_response())
             txt = r.raw_text
             m = TOKEN_RE.search(txt)
             if not m:
@@ -197,7 +202,7 @@ button{background:#6c7bff;color:#fff;border:0;border-radius:10px;padding:12px 18
 2) «API development tools» ни босинг → ном ва қисқа ном ёзиб «Create application».<br>
 3) Чиққан <b>api_id</b> (рақам) ва <b>api_hash</b> ни пастга ёзинг.
 <input id="api_id" placeholder="api_id (рақам)" inputmode="numeric"><input id="api_hash" placeholder="api_hash" autocomplete="off">
-<input id="phone" placeholder="Телефон: +998901234567" inputmode="tel">
+<input id="phone" placeholder="Телефон: +992901234567 (ёки +998…)" inputmode="tel">
 <label><input type="checkbox" id="cons" style="width:auto"> Розиман: менинг аккаунтим орқали менинг каналим, гуруҳим ва ботим яратилади (улар фақат менга тегишли).</label><br>
 <button onclick="go('start',{api_id:v('api_id'),api_hash:v('api_hash'),phone:v('phone'),consent:document.getElementById('cons').checked})">Код юбориш</button></div>
 <div id="s2" class="c" style="display:none"><b>2-қадам.</b> Telegram иловасига келган кодни ёзинг:<input id="code" placeholder="Код" inputmode="numeric" autocomplete="off">
@@ -208,6 +213,39 @@ button{background:#6c7bff;color:#fff;border:0;border-radius:10px;padding:12px 18
 <script>const T=location.pathname.split('/')[1];function v(i){return document.getElementById(i).value.trim()}
 async function go(a,b){const m=document.getElementById('msg');m.innerHTML='…';try{const r=await fetch('/'+T+'/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();
 m.innerHTML='<span class="'+(j.ok?'ok':'er')+'">'+j.msg+'</span>';if(j.next){for(const i of ['s1','s2','s3'])document.getElementById(i).style.display=(i===j.next)?'block':'none';}if(j.done){for(const i of ['s1','s2','s3'])document.getElementById(i).style.display='none'}}catch(e){m.innerHTML='<span class="er">Алоқа узилди</span>'}}</script></html>"""
+
+
+def _norm(v):
+    """NFKC (тўлиқ кенгликдаги/арабча рақамлар → оддий), кўринмас ва бўш жой белгиларини олиб ташлайди."""
+    import unicodedata
+    s = unicodedata.normalize("NFKC", str(v if v is not None else ""))
+    return "".join(ch for ch in s if not ch.isspace() and unicodedata.category(ch) not in ("Cf", "Cc"))
+
+
+def _clean_id(v):
+    return _norm(v)
+
+
+def _clean_hash(v):
+    return _norm(v).lower()
+
+
+def _clean_phone(v):
+    """+992 90 123-45-67, (90) 1234567, 00992.... «+» ва давлат коди ёзилмаса, ўйлаб топилмайди — рад этилади."""
+    s = _norm(v)
+    s = re.sub(r"[-().‐-―]", "", s)
+    if s.startswith("00"):
+        s = "+" + s[2:]
+    elif s.isdigit():                                   # «+» ёзилмаган: фақат аниқ шаклдаги Ўзбекистон/Тожикистон/Қозоғистон рақамлари
+        if len(s) == 12 and s[:3] in ("998", "992"):    # 998901234567, 992901234567
+            s = "+" + s
+        elif len(s) == 11 and s[0] == "7":              # 77012345678
+            s = "+" + s
+        elif len(s) == 11 and s[0] == "8":              # 87012345678 (Қозоғистон/Россия миллий шакли) → +7…
+            s = "+7" + s[1:]
+        elif len(s) == 10 and s[0] == "7":              # 7012345678 (Қозоғистон, 7XX…)
+            s = "+7" + s
+    return s
 
 
 class LoginFlow:
@@ -232,9 +270,18 @@ class LoginFlow:
     def start(self, d):
         if not d.get("consent"):
             return {"ok": False, "msg": "Розилик белгиси қўйилмаган."}
-        api_id, api_hash, phone = str(d.get("api_id", "")).strip(), str(d.get("api_hash", "")).strip(), str(d.get("phone", "")).strip()
-        if not api_id.isdigit() or not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash) or not re.fullmatch(r"\+\d{7,15}", phone):
-            return {"ok": False, "msg": "api_id (рақам), api_hash (32 белги) ва телефон (+998…) тўғри ёзилмаган."}
+        api_id, api_hash, phone = _clean_id(d.get("api_id")), _clean_hash(d.get("api_hash")), _clean_phone(d.get("phone"))
+        bad = []
+        if not re.fullmatch(r"[0-9]{1,12}", api_id):
+            bad.append("api_id (фақат рақам)")
+        if not re.fullmatch(r"[0-9a-f]{32}", api_hash):
+            bad.append("api_hash (32 та ҳарф/рақам)")
+        if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
+            bad.append("телефон (мас. +998 90 123 45 67, +992 90 123 45 67, +7 701 123 45 67)")
+        elif phone[:4] in ("+998", "+992") and len(phone) != 13 or phone[:2] == "+7" and len(phone) != 12:
+            bad.append("телефон узунлиги (+998/+992 дан кейин 9 рақам, +7 дан кейин 10 рақам)")
+        if bad:
+            return {"ok": False, "msg": "Нотўғри майдон: " + "; ".join(bad) + "."}      # қийматлар хабарга/логга ёзилмайди
         st = _load(self.state_path); st["consent"] = True; _save(self.state_path, st)
         self.client = self.factory(api_id, api_hash)
         self.client.connect()

@@ -13,10 +13,10 @@ import common  # noqa: E402
 from aico.telegram_api import Telegram, TelegramError  # noqa: E402
 
 # Каноник топиклар: (сарлавҳа, агент). Агент ID топик номидан эмас, ШУ ЖАДВАЛДАН олинади (ном ўзгарса ҳам боғланиш бузилмайди).
-TOPICS = [("AI CEO — Директор", "ceo"), ("Marketing", "marketing"), ("Creator", "creator"), ("Sales", "sales"),
+TOPICS = [("AI CEO — Директор", "ceo"), ("Marketing", "marketing"), ("Creator", "creator"), ("SEO", "seo"), ("Sales", "sales"),
           ("IT & Automation", "it"), ("QA", "qa"), ("Тайёр ишлар", "ready"), ("Ҳисоботлар", "reports"), ("Қоидалар", "rules")]
 AGENT_OF = {"ai ceo — директор": "ceo", "it & automation": "it", "тайёр ишлар": "ready", "ҳисоботлар": "reports", "қоидалар": "rules",
-            "direktor": "ceo", "marketing": "marketing", "creator": "creator", "sales": "sales", "it": "it", "qa": "qa",
+            "direktor": "ceo", "marketing": "marketing", "creator": "creator", "seo": "seo", "sales": "sales", "it": "it", "qa": "qa",
             "tayyor ishlar": "ready", "hisobotlar": "reports", "qoidalar": "rules"}      # эски (лотин) номлар билан орқага мослик
 
 RULES_TEXT = ("📌 Қоидалар\n"
