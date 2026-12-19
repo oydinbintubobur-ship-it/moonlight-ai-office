@@ -336,6 +336,33 @@ class UniversalInstaller(unittest.TestCase):
                         bad.append("%s:%s" % (p.relative_to(REPO), needle))
         self.assertEqual(bad, [])                                                         # видео белгиси, канал/бот номи, PWA, репо номлари — ўқувчиники
 
+    def test_avatars_are_generated_free_valid_png_and_installed_per_topic(self):
+        import avatar_gen, avatars_install as av, struct, zlib
+        d = Path(tempfile.mkdtemp())
+        avatar_gen.N = 48
+        made = avatar_gen.generate(out=d, roles=["ceo", "logo"])
+        self.assertEqual(made, ["ceo", "logo"])
+        b = (d / "ceo.png").read_bytes()
+        self.assertEqual(b[:8], b"\x89PNG\r\n\x1a\n")
+        w, h = struct.unpack(">II", b[16:24]); self.assertEqual((w, h), (48, 48))
+        self.assertEqual(avatar_gen.generate(out=d, roles=["ceo"]), [])                    # мавжудини қайта чизмайди
+        # топикларга ўрнатиш: тасдиқ бўлмаса ҳеч нарса юборилмайди; бўлса ҳар агент топигига расм + қадаш
+        av.AV, av.STATE, av.CFG = d, d / "state.json", d / "company.json"
+        av.STATE.write_text(json.dumps({"topics": {"11": {"name": "A", "agent": "ceo"}, "12": {"name": "B", "agent": "ready"}}}), encoding="utf-8")
+        sent = []
+        tg = FakeTG(); tg.group_id = "-100555"; tg.base = ""; tg._token = ""
+        av.CFG.write_text(json.dumps({"avatars_approved": False}), encoding="utf-8")
+        self.assertEqual(av.install(tg, send=lambda *a: sent.append(a))[0], "skipped"); self.assertEqual(sent, [])
+        av.CFG.write_text(json.dumps({"avatars_approved": True}), encoding="utf-8")
+        st, note = av.install(tg, send=lambda t, m, f, fld, p: sent.append((m, f)) or {"message_id": 9})
+        self.assertEqual(st, "done", note)
+        self.assertIn(("setChatPhoto", {"chat_id": "-100555"}), [(m, f) for m, f in sent])
+        photos = [f for m, f in sent if m == "sendPhoto"]
+        self.assertEqual([f["message_thread_id"] for f in photos], ["11"])                  # фақат агентли топикка (ready йўқ)
+        self.assertTrue(tg.pinned)
+        n = len(sent); av.install(tg, send=lambda *a: sent.append(a) or {"message_id": 9})
+        self.assertEqual(len(sent), n)                                                      # қайта ишга туширилса, такрор юборилмайди
+
     def test_no_author_accounts_in_tracked_files(self):
         bad = []
         for p in SecretScan().candidates():

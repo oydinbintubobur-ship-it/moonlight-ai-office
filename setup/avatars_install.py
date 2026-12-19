@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 AV = ROOT / "real" / "avatars"
 STATE = ROOT / "real" / "workspace" / "telegram" / "state.json"
 CFG = ROOT / "config" / "company.json"
@@ -61,6 +62,12 @@ def approved():
 def install(tg, send=upload):
     if not approved():
         return "skipped", "o'quvchi rasmlarni hali tasdiqlamagan (avatars_approved)"
+    try:                                   # rasm yo'q bo'lsa — bepul, kodda chizamiz (internetsiz, qo'shimcha dastursiz)
+        import avatar_gen
+        avatar_gen.OUT = AV
+        avatar_gen.generate(out=AV, roles=[r for r in AGENTS if not (AV / (r + ".png")).exists()] + ([] if (AV / "logo.png").exists() else ["logo"]))
+    except Exception:
+        pass
     p = plan()
     if not p["logo"] and not any(p["agents"].values()):
         return "skipped", "rasmlar yo'q (real/avatars/)"
