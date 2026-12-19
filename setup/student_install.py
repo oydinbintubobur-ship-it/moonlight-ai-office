@@ -92,6 +92,8 @@ def server_install(host, with_secrets=False, dry=True, run=subprocess.run):
     run(base + ["loginctl enable-linger $USER; systemctl --user daemon-reload"], check=True, timeout=60)
     if with_secrets:
         env = ROOT / ".env"
+        if not env.exists():
+            raise SystemExit(".env yo'q: avval `python setup/bootstrap.py run` ni bajaring (Telegram qadamigacha).")
         keep = [l for l in env.read_text(encoding="utf-8").splitlines()
                 if l.split("=", 1)[0] in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_GROUP_ID", "TELEGRAM_OWNER_USER_ID", "TELEGRAM_CHANNEL_ID")]
         run(base + ["umask 077; cat > ~/%s/.env" % REMOTE_DIR], input="\n".join(keep) + "\n", text=True, check=True, timeout=60)

@@ -55,13 +55,17 @@ class Installer(unittest.TestCase):
             if kw.get("input") and ".env" in args[-1]: sent.append(kw["input"])
             class P: returncode = 0; stdout = "ok"; stderr = ""
             return P()
-        orig_popen = si.subprocess.Popen
+        orig_popen, orig_root = si.subprocess.Popen, si.ROOT
+        tmp = tempfile.mkdtemp()
+        Path(tmp, ".env").write_text("TELEGRAM_BOT_TOKEN=1:fake\nTELEGRAM_GROUP_ID=-1\nCLOUDFLARE_API_TOKEN=secret1\nGH_DISPATCH_TOKEN=secret2\nSTUDIO_PASSPHRASE=p\nTELEGRAM_API_HASH=h\n", encoding="utf-8")
+        si.ROOT = Path(tmp)
         si.subprocess.Popen = lambda *a, **k: type("T", (), {"stdout": None})()
         try:
             si.server_install("u@h", with_secrets=True, dry=False, run=fake)
         finally:
-            si.subprocess.Popen = orig_popen
+            si.subprocess.Popen, si.ROOT = orig_popen, orig_root
         txt = "".join(sent)
+        self.assertIn("TELEGRAM_BOT_TOKEN", txt)
         for k in ("CLOUDFLARE", "GH_", "SCHEDULER", "STUDIO_PASSPHRASE", "TELEGRAM_API_HASH"):
             self.assertNotIn(k, txt)
 
