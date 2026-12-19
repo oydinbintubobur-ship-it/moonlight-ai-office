@@ -4,6 +4,11 @@
 Ўқувчи «бўлди» деганда Claude `python setup/bootstrap.py run` ни яна ишга туширади — қолганини ўзи давом эттиради."""
 
 CARDS = {
+    "avatars": [
+        "Ofis rasmlari tayyor bo'lsa, Claude avval sizga ko'rsatadi (guruh logotipi va 7 ta xodim).",
+        "Yoqsa «ha, o'rnat» deng; Claude `python setup/onboard.py --avatars-approved` va `python setup/avatars_install.py install` ni ishga tushiradi. Yoqmasa nimani o'zgartirishni ayting.",
+        "Eslatma: Telegram xodimlarga alohida akkaunt/rasm bermaydi — rasmlar guruh rasmi va har bo'lim ichidagi mahkamlangan xabar bo'ladi.",
+    ],
     "onboarding": [
         "Компания номини ва нима билан шуғулланишингизни битта хабарда ёзинг (масалан: «Нилуфар Академия — болаларга инглиз тили курси»).",
         "Учта саволга «ҳа» ёки «йўқ» деб жавоб беринг: (1) булут сайтингиз GitHub'да ошкор бўлсин (ичидаги маълумот шифрланган) — ҳа/йўқ; "

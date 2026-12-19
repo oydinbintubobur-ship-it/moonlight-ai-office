@@ -179,5 +179,37 @@ class MediaBridgeTests(unittest.TestCase):
         finally:
             os.unlink(f.name)
 
+
+class AvatarInstallTests(unittest.TestCase):
+    def test_gate_idempotent_and_no_secret(self):
+        import avatars_install as av, tempfile, shutil
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            av.AV, av.STATE, av.CFG = tmp / "av", tmp / "state.json", tmp / "company.json"
+            av.AV.mkdir()
+            for n in ("logo", "ceo", "seo"):
+                (av.AV / (n + ".png")).write_bytes(b"\x89PNG" + b"0" * 10)
+            av.STATE.write_text(json.dumps({"topics": {"3": {"name": "CEO", "agent": "ceo"}, "5": {"name": "SEO", "agent": "seo"}, "9": {"name": "R", "agent": "ready"}}}), encoding="utf-8")
+
+            class TG:
+                group_id = "-100"; calls = []
+                def call(self, m, p=None):
+                    self.calls.append(m)
+                    return [] if m == "getForumTopicIconStickers" else True
+            sent = []
+            def send(tg, method, fields, field, path):
+                sent.append(method); return {"message_id": 7}
+            av.CFG.write_text(json.dumps({}), encoding="utf-8")
+            self.assertEqual(av.install(TG(), send)[0], "skipped")      # tasdiqsiz hech narsa yuborilmaydi
+            self.assertEqual(sent, [])
+            av.CFG.write_text(json.dumps({"avatars_approved": True}), encoding="utf-8")
+            s, n = av.install(TG(), send)
+            self.assertEqual(s, "done"); self.assertEqual(sent.count("setChatPhoto"), 1); self.assertEqual(sent.count("sendPhoto"), 2)
+            sent.clear()
+            av.install(TG(), send)                                       # qayta: dublikat yo'q
+            self.assertEqual(sent, [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

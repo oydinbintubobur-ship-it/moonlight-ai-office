@@ -39,6 +39,7 @@ def main(argv=None):
     ap.add_argument("--consent-autostart", action="store_true")
     ap.add_argument("--consent-install-deps", action="store_true")
     ap.add_argument("--avatars", choices=["code", "elevenlabs", "later"], help="аватар усули: code (бепул, кодда чизилади), elevenlabs (пуллик, сифатли расм), later (кейин)")
+    ap.add_argument("--avatars-approved", action="store_true", help="FAQAT o'quvchi rasmlarni ko'rib aniq «ha» degandan keyin")
     a = ap.parse_args(argv)
     c = load()
     if a.name:
@@ -47,6 +48,8 @@ def main(argv=None):
         c["description"] = a.description.strip()[:300]
     if a.avatars:
         c["avatars_mode"] = a.avatars        # ElevenLabs танланса ҳам расм яратишдан олдин нархи кўрсатилиб, алоҳида «ҳа» олинади
+    if a.avatars_approved:
+        c["avatars_approved"] = True
     cons = c.setdefault("consents", {})
     if a.consent_public_repo:
         cons["public_studio_repo"] = True

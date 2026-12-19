@@ -212,6 +212,18 @@ def c_telegram():
     return bool(e.get("TELEGRAM_GROUP_ID") and e.get("TELEGRAM_OWNER_USER_ID"))
 
 
+def s_avatars(ctx):
+    import avatars_install as av
+    sys.path.insert(0, str(ROOT / "src"))
+    from aico.telegram_api import Telegram
+    status, note = av.install(Telegram())
+    return ("manual", note) if status == "skipped" else (status, note)
+
+
+def c_avatars():
+    return False
+
+
 def s_cloud(ctx):
     import cloud_deploy
     st, note, plan = cloud_deploy.deploy(dry=ctx.get("dry", False))
@@ -285,6 +297,7 @@ STEPS = [("config", ".env, конфиг, тасодифий сирлар", s_con
          ("node", "Node боғлиқликлари", s_node, c_node, True),
          ("selftest", "Автотестлар", s_selftest, c_selftest, False),
          ("telegram", "Telegram: канал, форум-гуруҳ, бот, топиклар", s_telegram, c_telegram, True),
+         ("avatars", "Ofis rasmlari (faqat o'quvchi tasdiqlasa)", s_avatars, c_avatars, False),
          ("cloud", "Булут: GitHub + Cloudflare + веб-платформа", s_cloud, c_cloud, True),
          ("qr", "Телефонга QR билан кириш", s_qr, c_qr, True),
          ("connectors", "Коннекторлар (ҳақиқий ҳолат)", s_connectors, c_connectors, False),
