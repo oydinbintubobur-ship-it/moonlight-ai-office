@@ -21,3 +21,5 @@ __pycache__/
 setup/.pylib/
 *.session
 *.session-journal
+
+bridge_keys/

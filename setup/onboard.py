@@ -38,12 +38,15 @@ def main(argv=None):
     ap.add_argument("--consent-cloudflare", action="store_true")
     ap.add_argument("--consent-autostart", action="store_true")
     ap.add_argument("--consent-install-deps", action="store_true")
+    ap.add_argument("--avatars", choices=["code", "elevenlabs", "later"], help="аватар усули: code (бепул, кодда чизилади), elevenlabs (пуллик, сифатли расм), later (кейин)")
     a = ap.parse_args(argv)
     c = load()
     if a.name:
         c["company_name"] = a.name.strip()[:80]
     if a.description:
         c["description"] = a.description.strip()[:300]
+    if a.avatars:
+        c["avatars_mode"] = a.avatars        # ElevenLabs танланса ҳам расм яратишдан олдин нархи кўрсатилиб, алоҳида «ҳа» олинади
     cons = c.setdefault("consents", {})
     if a.consent_public_repo:
         cons["public_studio_repo"] = True

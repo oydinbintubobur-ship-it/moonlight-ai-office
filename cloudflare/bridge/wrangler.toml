@@ -1,0 +1,11 @@
+name = "moonlight-bridge"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GH_OWNER = "moonlight-ai-organization"
+GH_REPO = "media"
+
+[[kv_namespaces]]
+binding = "KEYS"
+id = "PUT-YOUR-KV-NAMESPACE-ID-HERE"

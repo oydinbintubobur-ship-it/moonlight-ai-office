@@ -157,5 +157,27 @@ class VideoStyles(unittest.TestCase):
         self.assertIn('approved_for_instagram', src); self.assertIn("approved_by_owner=True", src); self.assertIn('kind == "vsc"', src)
 
 
+
+class MediaBridgeTests(unittest.TestCase):
+    def test_not_configured_and_validation(self):
+        import tempfile, os, io, json
+        import media_bridge as mb
+        f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False); f.write(b"\x00\x00\x00\x18ftypmp42" + b"0" * 50); f.close()
+        try:
+            with self.assertRaises(mb.BridgeError):
+                mb.upload(f.name, {})
+            class R:
+                def __init__(s, b): s.b = b
+                def read(s): return s.b
+                def __enter__(s): return s
+                def __exit__(s, *a): return False
+            env = {"MEDIA_BRIDGE_URL": "https://x.example", "MEDIA_BRIDGE_KEY": "k" * 40}
+            ok = mb.upload(f.name, env, opener=lambda req, timeout: R(json.dumps({"url": "https://github.com/o/r/releases/download/t/v.mp4"}).encode()))
+            self.assertTrue(ok.startswith("https://github.com/"))
+            with self.assertRaises(mb.BridgeError):
+                mb.upload(f.name, env, opener=lambda req, timeout: R(json.dumps({"url": "javascript:alert(1)"}).encode()))
+        finally:
+            os.unlink(f.name)
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
